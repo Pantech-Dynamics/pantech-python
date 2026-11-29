@@ -185,6 +185,8 @@ __all__ = [
     "FirewallRuleFields",
     "FirewallRuleList",
     "Function",
+    "FunctionAsyncInvocation",
+    "FunctionAsyncInvocationList",
     "FunctionDeployment",
     "FunctionEnvironmentVariable",
     "FunctionInvocation",
@@ -1477,6 +1479,36 @@ class CreateObjectStorageKeyRequest(_CreateObjectStorageKeyRequestRequired, tota
 
 class FunctionKeyList(TypedDict):
     data: List[FunctionKey]
+
+
+class FunctionAsyncInvocation(TypedDict):
+    """An event accepted for a later run of the function."""
+
+    # The invocation's id (fna_…).
+    id: str
+    function_id: str
+    # `queued` until it succeeds, fails on every attempt it was allowed, or reaches its maximum
+    # age.
+    status: Literal["queued", "succeeded", "failed", "expired"]
+    # How many attempts reached the handler.
+    attempts: int
+    max_retries: int
+    max_event_age_seconds: int
+    # The last attempt's outcome: the handler's (`ok`, `error`, `timeout`, `crashed`), or why
+    # the call did not reach it.
+    last_outcome: Optional[str]
+    # The last attempt's request id, as in the function's logs.
+    last_request_id: Optional[str]
+    created_at: str
+    # When it is tried next; null once finished.
+    next_attempt_at: Optional[str]
+    finished_at: Optional[str]
+
+
+class FunctionAsyncInvocationList(TypedDict):
+    data: List[FunctionAsyncInvocation]
+    # Pass as `cursor` for the next page; null on the last.
+    next_cursor: Optional[str]
 
 
 class FunctionSchedule(TypedDict):

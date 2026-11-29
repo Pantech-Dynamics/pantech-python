@@ -6,6 +6,12 @@ All notable changes to the `pantech` package. The newest version heading
 
 ## Unreleased
 
+## 0.10.0 (2026-11-29)
+
+- Serverless functions, async invoke: `client.functions.async_invocations.create(function_id, event,
+  max_retries=..., max_event_age_seconds=...)` hands a function an event to run later, retried with the
+  same Idempotency-Key; `get`, `list` and `list_all` read invocations back.
+
 ## 0.9.0 (2026-11-29)
 
 - Serverless functions: a deploy's `runtime` is typed with every runtime: `nodejs22`,

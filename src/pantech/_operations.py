@@ -481,6 +481,17 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
     "deleteFunction": ("DELETE", "/functions/{function_id}", "functions.delete"),
     "deployFunction": ("POST", "/functions/{function_id}/deploy", "functions.deploy"),
     "invokeFunction": ("POST", "/functions/{function_id}/invocations", "functions.invoke"),
+    "invokeFunctionAsync": ("POST", "/functions/{function_id}/async-invocations", "functions.async_invocations.create"),
+    "listFunctionAsyncInvocations": (
+        "GET",
+        "/functions/{function_id}/async-invocations",
+        "functions.async_invocations.list",
+    ),
+    "getFunctionAsyncInvocation": (
+        "GET",
+        "/functions/{function_id}/async-invocations/{invocation_id}",
+        "functions.async_invocations.get",
+    ),
     "listFunctionVersions": ("GET", "/functions/{function_id}/versions", "functions.versions.list"),
     "activateFunctionVersion": (
         "POST",

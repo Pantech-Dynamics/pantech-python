@@ -111,3 +111,41 @@ async def test_async_deploy_zip() -> None:
     )
     await client.functions.deploy_zip("fn_1", {"runtime": "nodejs22"}, b"PK\x03\x04")
     assert [name for name, _ in _parts(calls[0])] == ["spec", "code"]
+
+
+ASYNC: Dict[str, Any] = {
+    "id": "fna_1",
+    "function_id": "fn_1",
+    "status": "queued",
+    "attempts": 0,
+    "max_retries": 0,
+    "max_event_age_seconds": 600,
+    "last_outcome": None,
+    "last_request_id": None,
+    "created_at": "2026-11-29T09:00:00Z",
+    "next_attempt_at": "2026-11-29T09:00:00Z",
+    "finished_at": None,
+}
+
+
+def test_invoke_async_sends_event_options_and_idempotency_key() -> None:
+    calls: List[httpx.Request] = []
+    client = _client(
+        [
+            httpx.Response(202, json=ASYNC),
+            httpx.Response(200, json=ASYNC),
+            httpx.Response(200, json={"data": [ASYNC], "next_cursor": None}),
+        ],
+        calls,
+    )
+    a = client.functions.async_invocations.create("fn_1", {"order": 42}, max_retries=0, max_event_age_seconds=600)
+    assert a["status"] == "queued"
+    sent = calls[0]
+    assert sent.method == "POST" and sent.url.path == "/public/v1/functions/fn_1/async-invocations"
+    assert sent.url.params["max_retries"] == "0" and sent.url.params["max_event_age_seconds"] == "600"
+    assert json.loads(sent.content) == {"order": 42}
+    assert sent.headers.get("idempotency-key")
+    client.functions.async_invocations.get("fn_1", "fna_1")
+    assert calls[1].url.path == "/public/v1/functions/fn_1/async-invocations/fna_1"
+    page = client.functions.async_invocations.list("fn_1", status="failed")
+    assert len(page["data"]) == 1 and calls[2].url.params["status"] == "failed"
