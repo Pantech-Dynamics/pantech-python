@@ -6,6 +6,13 @@ All notable changes to the `pantech` package. The newest version heading
 
 ## Unreleased
 
+## 0.9.0 (2026-11-29)
+
+- Serverless functions: a deploy's `runtime` is typed with every runtime: `nodejs22`,
+  `nodejs24`, `python3.12`, `python3.13`, `python3.14`, `bun1.3`, `go1.25`, `ruby3.3` and
+  `php8.4`. Go handlers are `main.Name`, an exported
+  `func(ctx context.Context, event json.RawMessage) (any, error)`.
+
 ## 0.8.0 (2026-11-29)
 
 - Serverless functions: `client.functions` covers every functions operation of the public API.

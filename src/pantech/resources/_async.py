@@ -9854,7 +9854,9 @@ class AsyncFunctionsResource(AsyncFunctionsHelpers):
         self,
         function_id: str,
         *,
-        runtime: Literal["nodejs22", "python3.13"],
+        runtime: Literal[
+            "nodejs22", "nodejs24", "python3.12", "python3.13", "python3.14", "bun1.3", "go1.25", "ruby3.3", "php8.4"
+        ],
         source: DeployFunctionRequestSource,
         handler: Union[str, NotGiven] = NOT_GIVEN,
         memory_mib: Union[int, NotGiven] = NOT_GIVEN,
@@ -9872,9 +9874,9 @@ class AsyncFunctionsResource(AsyncFunctionsHelpers):
 
         Args:
           function_id: The function's id.
-          runtime: The language runtime.
-          handler: What to call: `file.export` for Node.js (default `index.handler`) or
-              `module.function` for Python (default `main.handler`).
+          runtime: The language runtime and version.
+          handler: What to call. Node.js, Bun, Ruby and PHP: `file.export` (default
+              `index.handler`; Ruby `handler.handler`).
           memory_mib: Memory per instance, in MiB.
           timeout_seconds: How long one request may run.
           environment: Environment variables, at most 4 KiB in all.
