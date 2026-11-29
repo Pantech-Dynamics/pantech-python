@@ -98,6 +98,8 @@ from ..types._generated import (
     FirewallRule,
     FirewallRuleList,
     Function,
+    FunctionAsyncInvocation,
+    FunctionAsyncInvocationList,
     FunctionDeployment,
     FunctionEnvironmentVariable,
     FunctionInvocation,
@@ -9255,6 +9257,134 @@ class IamResource(SyncResource):
         )
 
 
+class FunctionsAsyncInvocationsResource(SyncResource):
+    """functions.async_invocations"""
+
+    def create(
+        self,
+        function_id: str,
+        body: Any,
+        *,
+        max_retries: Union[int, NotGiven] = NOT_GIVEN,
+        max_event_age_seconds: Union[int, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionAsyncInvocation:
+        """Invoke a function asynchronously.
+
+        ``POST /functions/{function_id}/async-invocations``
+
+        Args:
+          function_id: The function's id.
+          max_retries: How often a failed handler is tried again, 0 to 2.
+          max_event_age_seconds: How long the invocation may wait for a successful run, 60
+              to 21600 seconds.
+          body: The JSON value sent as the body.
+        """
+        return cast(
+            "FunctionAsyncInvocation",
+            self._client.request(
+                "POST",
+                f"/functions/{path_param(function_id)}/async-invocations",
+                query=merge_params(
+                    {"max_retries": max_retries, "max_event_age_seconds": max_event_age_seconds}, extra_query
+                ),
+                body=body,
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list(
+        self,
+        function_id: str,
+        *,
+        status: Union[Literal["queued", "succeeded", "failed", "expired"], NotGiven] = NOT_GIVEN,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        cursor: Union[str, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionAsyncInvocationList:
+        """List a function's async invocations.
+
+        ``GET /functions/{function_id}/async-invocations``
+
+        Args:
+          function_id: The function's id.
+          status: Only invocations in this status.
+          limit: At most this many, 1 to 100.
+          cursor: The previous page's `next_cursor`, to get the next page.
+        """
+        return cast(
+            "FunctionAsyncInvocationList",
+            self._client.request(
+                "GET",
+                f"/functions/{path_param(function_id)}/async-invocations",
+                query=merge_params({"status": status, "limit": limit, "cursor": cursor}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_all(
+        self,
+        function_id: str,
+        *,
+        status: Union[Literal["queued", "succeeded", "failed", "expired"], NotGiven] = NOT_GIVEN,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Iterator[FunctionAsyncInvocation]:
+        """List a function's async invocations, following ``next_cursor`` through every page.
+
+        ``GET /functions/{function_id}/async-invocations``
+
+        Args:
+          function_id: The function's id.
+          status: Only invocations in this status.
+          limit: At most this many, 1 to 100.
+        """
+        return self._client._paginate(
+            f"/functions/{path_param(function_id)}/async-invocations",
+            query=merge_params({"status": status, "limit": limit}, extra_query),
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+
+    def get(
+        self,
+        function_id: str,
+        invocation_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionAsyncInvocation:
+        """Get an async invocation.
+
+        ``GET /functions/{function_id}/async-invocations/{invocation_id}``
+
+        Args:
+          function_id: The function's id.
+          invocation_id: The invocation's id (fna_…).
+        """
+        return cast(
+            "FunctionAsyncInvocation",
+            self._client.request(
+                "GET",
+                f"/functions/{path_param(function_id)}/async-invocations/{path_param(invocation_id)}",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
 class FunctionsVersionsResource(SyncResource):
     """A function's versions, and rolling back to one."""
 
@@ -9688,6 +9818,7 @@ class FunctionsSchedulesResource(SyncResource):
 class FunctionsResource(FunctionsHelpers):
     """Serverless functions: code on its own URL, on a schedule, or invoked here."""
 
+    async_invocations: FunctionsAsyncInvocationsResource
     versions: FunctionsVersionsResource
     keys: FunctionsKeysResource
     invocations: FunctionsInvocationsResource
@@ -9695,6 +9826,7 @@ class FunctionsResource(FunctionsHelpers):
 
     def __init__(self, client: SyncAPIClient) -> None:
         super().__init__(client)
+        self.async_invocations = FunctionsAsyncInvocationsResource(client)
         self.versions = FunctionsVersionsResource(client)
         self.keys = FunctionsKeysResource(client)
         self.invocations = FunctionsInvocationsResource(client)
