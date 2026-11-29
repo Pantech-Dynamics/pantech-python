@@ -41,6 +41,7 @@ BASES = {
     "dns.records": "DNSRecordWaiter",
     "domains": "DomainOrderWaiter",
     "certificates": "CertificateWaiter",
+    "functions": "FunctionsHelpers",
 }
 
 FAMILY_DOCS = {
@@ -60,6 +61,11 @@ FAMILY_DOCS = {
     "public_ips.port_forwarding_rules": "Port forwarding from a public IP to instances.",
     "load_balancers": "Spread traffic on one public port across several instances in a private network.",
     "security_groups": "Reusable firewalls for standard instances.",
+    "functions": "Serverless functions: code on its own URL, on a schedule, or invoked here.",
+    "functions.versions": "A function's versions, and rolling back to one.",
+    "functions.keys": "Keys callers send to a function that requires one.",
+    "functions.invocations": "A function's calls of the last 7 days, with what each printed.",
+    "functions.schedules": "Cron and rate schedules that call a function.",
     "volumes": "Data disks.",
     "snapshots": "Point-in-time copies of root disks and volumes.",
     "databases": "Managed PostgreSQL, MySQL and MariaDB databases.",
@@ -227,6 +233,8 @@ class Renderer:
             if p.name in RESERVED or p.name in seen:
                 raise SystemExit(f"{op.operation_id}: argument {p.name!r} collides; rename it in the generator")
             seen.add(p.name)
+        if op.value_body and "body" in seen:
+            raise SystemExit(f"{op.operation_id}: body argument collides with a parameter")
         if op.binary_body:
             for name in ("body", "content_type"):
                 if name in seen:
@@ -237,6 +245,8 @@ class Renderer:
         sig = ["        self,"]
         for p in op.path_params:
             sig.append(f"        {p.name}: str,")
+        if op.value_body and not paginate:
+            sig.append("        body: Any,")
         kw: List[Param] = [q for q in op.query_params if not (paginate and q.wire == "cursor")]
         kw += [] if paginate else op.header_params + op.body_params
         sig.append("        *,")
@@ -280,6 +290,10 @@ class Renderer:
         documented = [p for p in op.path_params + op.query_params + op.header_params + op.body_params if p.doc]
         if paginate:
             documented = [p for p in documented if p.wire != "cursor" and p not in op.body_params]
+        if op.value_body and not paginate:
+            documented.append(
+                Param(name="body", wire="body", type="Any", required=True, doc="The JSON value sent as the body.")
+            )
         if op.binary_body and not paginate:
             documented += [
                 Param(name="body", wire="body", type="bytes", required=True, doc="Raw bytes to upload."),
@@ -342,6 +356,8 @@ class Renderer:
         call = [f"{aw}self._client.request(", f'    "{op.method}",', f"    {path},", f"    query={query},"]
         if op.has_body:
             call.append(f"    body=merge_params({self._dict(op.body_params)}, extra_body),")
+        elif op.value_body:
+            call.append("    body=body,")
         elif op.binary_body:
             call.append("    content=body,")
         if op.method != "GET":

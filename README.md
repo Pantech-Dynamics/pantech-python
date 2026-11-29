@@ -329,6 +329,33 @@ print(sim["allowed"], sim["decision"])  # False explicit_deny
 applies to a member, `client.iam.settings` the organization's `member_baseline`, and
 `iam.MANAGED_POLICY_IDS` Pantech's ready-made policies. See `examples/access_policies.py`.
 
+### Serverless functions
+
+`client.functions` runs your code on each request to its own URL, on a schedule, or when invoked:
+
+```python
+fn = client.functions.create(name="hello", zone_id="af-abj-1", auth="public")
+client.functions.deploy(
+    fn["id"],
+    runtime="python3.13",
+    environment=[{"name": "TOKEN", "value": os.environ["TOKEN"], "secret": True}],
+    source={
+        "filename": "main.py",
+        "content": "def handler(event, context):\n    return {'status': 200, 'body': 'hello'}\n",
+    },
+)
+# Or a zip of a folder, with requirements.txt installed at build:
+# client.functions.deploy_zip(fn["id"], {"runtime": "python3.13"}, Path("fn.zip").read_bytes())
+
+result = client.functions.invoke(fn["id"], {"query": {"name": "Ada"}})
+for call in client.functions.invocations.list_all(fn["id"], outcome="error"):
+    print(call["request_id"], call["status"])
+client.functions.schedules.create(fn["id"], expression="0 6 * * *", time_zone="Africa/Lagos")
+```
+
+Once `versions.list` shows the version `ready`, `fn["url"]` answers. See the
+[guide](https://docs.pantechdynamics.com/compute/serverless-functions).
+
 ### Container registry
 
 `client.registry` manages your private registry at `registry.pantechdynamics.com`: one namespace per

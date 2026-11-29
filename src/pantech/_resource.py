@@ -24,9 +24,11 @@ if TYPE_CHECKING:
         CloudConnection,
         CloudScan,
         DatabaseOrder,
+        DeployFunctionSettings,
         DNSRecord,
         DNSZone,
         DomainOrder,
+        FunctionDeployment,
         InstanceOrder,
         Operation,
     )
@@ -649,3 +651,74 @@ def merge_params(values: Dict[str, Any], extra: Optional[Mapping[str, Any]]) -> 
     if extra:
         out.update(extra)
     return out
+
+
+#: The most a zipped function deploy may be (250 MiB unpacked).
+FUNCTION_ZIP_MAX_BYTES = 25 * 1024 * 1024
+
+
+def _function_zip_body(settings: Mapping[str, Any], zip_bytes: bytes) -> tuple[bytes, str]:
+    """A deploy as multipart/form-data: the ``spec`` part first (the API reads
+    it before the code), then the zip as ``code``."""
+    if not isinstance(zip_bytes, (bytes, bytearray, memoryview)):
+        raise TypeError("zip must be bytes")
+    data = bytes(zip_bytes)
+    if not 0 < len(data) <= FUNCTION_ZIP_MAX_BYTES:
+        raise ValueError(f"a function zip must be 1 byte to 25 MiB, not {len(data)} bytes")
+    import json
+    import uuid
+
+    boundary = f"pantech-{uuid.uuid4().hex}"
+    spec = json.dumps(dict(settings), separators=(",", ":")).encode()
+    body = b"".join(
+        [
+            f'--{boundary}\r\nContent-Disposition: form-data; name="spec"\r\n'
+            "Content-Type: application/json\r\n\r\n".encode(),
+            spec,
+            f'\r\n--{boundary}\r\nContent-Disposition: form-data; name="code"; filename="code.zip"\r\n'
+            "Content-Type: application/zip\r\n\r\n".encode(),
+            data,
+            f"\r\n--{boundary}--\r\n".encode(),
+        ]
+    )
+    return body, f"multipart/form-data; boundary={boundary}"
+
+
+class FunctionsHelpers(SyncResource):
+    def deploy_zip(self, function_id: str, settings: DeployFunctionSettings, zip: bytes) -> FunctionDeployment:
+        """Builds a new version from a zip of a folder (at most 25 MiB, 250 MiB
+        unpacked), sent as multipart. With a ``package.json`` or
+        ``requirements.txt`` the dependencies are installed at build. *settings*
+        is the runtime, handler, memory, timeout and environment, as for
+        ``deploy`` without ``source``.
+        """
+        body, content_type = _function_zip_body(cast(Mapping[str, Any], settings), zip)
+        return cast(
+            "FunctionDeployment",
+            self._client.request(
+                "POST",
+                f"/functions/{path_param(function_id)}/deploy",
+                content=body,
+                extra_headers={"Content-Type": content_type},
+            ),
+        )
+
+
+class AsyncFunctionsHelpers(AsyncResource):
+    async def deploy_zip(self, function_id: str, settings: DeployFunctionSettings, zip: bytes) -> FunctionDeployment:
+        """Builds a new version from a zip of a folder (at most 25 MiB, 250 MiB
+        unpacked), sent as multipart. With a ``package.json`` or
+        ``requirements.txt`` the dependencies are installed at build. *settings*
+        is the runtime, handler, memory, timeout and environment, as for
+        ``deploy`` without ``source``.
+        """
+        body, content_type = _function_zip_body(cast(Mapping[str, Any], settings), zip)
+        return cast(
+            "FunctionDeployment",
+            await self._client.request(
+                "POST",
+                f"/functions/{path_param(function_id)}/deploy",
+                content=body,
+                extra_headers={"Content-Type": content_type},
+            ),
+        )

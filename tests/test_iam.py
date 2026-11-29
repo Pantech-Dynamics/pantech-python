@@ -73,7 +73,8 @@ def test_builder_checks_the_limits(kwargs: Dict[str, Any], message: str) -> None
 def test_managed_policy_ids() -> None:
     assert "pol_pantech_read_only" in iam.MANAGED_POLICY_IDS
     assert "pol_pantech_migrate_manager" in iam.MANAGED_POLICY_IDS
-    assert len(iam.MANAGED_POLICY_IDS) == 18
+    assert "pol_pantech_functions_admin" in iam.MANAGED_POLICY_IDS
+    assert len(iam.MANAGED_POLICY_IDS) == 19
 
 
 def test_create_policy_with_built_statements(make_client) -> None:  # type: ignore[no-untyped-def]

@@ -37,6 +37,7 @@ MANAGED_POLICY_IDS: FrozenSet[str] = frozenset(
         "pol_pantech_compute_admin",
         "pol_pantech_kubernetes_admin",
         "pol_pantech_object_storage_admin",
+        "pol_pantech_functions_admin",
         "pol_pantech_email_manager",
         "pol_pantech_certificate_manager",
         "pol_pantech_migrate_manager",

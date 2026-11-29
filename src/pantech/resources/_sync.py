@@ -14,6 +14,7 @@ from .._resource import (
     DNSRecordWaiter,
     DNSZoneWaiter,
     DomainOrderWaiter,
+    FunctionsHelpers,
     InstanceOrderWaiter,
     OperationsWaiter,
     SyncResource,
@@ -51,6 +52,8 @@ from ..types._generated import (
     CreateBucketFolderResponse,
     CreateBucketUploadFormResponse,
     CreatedBucket,
+    CreatedFunction,
+    CreatedFunctionKey,
     CreatedObjectStorageKey,
     CreateInstanceRequestAddressRotation,
     CreditOutlook,
@@ -68,6 +71,7 @@ from ..types._generated import (
     DatabasePasswordAccepted,
     DeleteBucketObjectsBodyItemsItem,
     DeleteBucketObjectsResponse,
+    DeployFunctionRequestSource,
     DiskOffering,
     DiskOfferingList,
     DNSRecord,
@@ -93,6 +97,20 @@ from ..types._generated import (
     ExposeKubernetesServiceResponse,
     FirewallRule,
     FirewallRuleList,
+    Function,
+    FunctionDeployment,
+    FunctionEnvironmentVariable,
+    FunctionInvocation,
+    FunctionInvocationList,
+    FunctionInvocationSummary,
+    FunctionInvokeResult,
+    FunctionKey,
+    FunctionKeyList,
+    FunctionList,
+    FunctionMetrics,
+    FunctionSchedule,
+    FunctionScheduleList,
+    FunctionVersionList,
     GeneratedSSHKey,
     GetBucketCORSResponse,
     GetBucketLifecycleResponse,
@@ -965,6 +983,8 @@ class InstancesDynamicIpResource(SyncResource):
         schedule: Literal["every_12_hours", "daily", "weekly", "monthly"],
         connections: Union[Literal["keep", "move"], NotGiven] = NOT_GIVEN,
         on_demand: Union[bool, NotGiven] = NOT_GIVEN,
+        fallback_policy: Union[Literal["static", "block"], NotGiven] = NOT_GIVEN,
+        paused: Union[bool, NotGiven] = NOT_GIVEN,
         idempotency_key: Optional[str] = None,
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
@@ -980,6 +1000,9 @@ class InstancesDynamicIpResource(SyncResource):
           schedule: How often the dynamic IP changes.
           connections: `keep` (default): open connections keep the old IP until they close.
           on_demand: Allow rotate now. Needs it enabled for your organization.
+          fallback_policy: What happens if the dynamic IP path becomes unreachable.
+          paused: When true, pauses scheduled rotations while holding the current dynamic IP
+              (billing continues at the active tier; rotate now still works).
         """
         return cast(
             "AddressRotation",
@@ -988,7 +1011,14 @@ class InstancesDynamicIpResource(SyncResource):
                 f"/instances/{path_param(instance_id)}/address-rotation",
                 query=merge_params({}, extra_query),
                 body=merge_params(
-                    {"schedule": schedule, "connections": connections, "on_demand": on_demand}, extra_body
+                    {
+                        "schedule": schedule,
+                        "connections": connections,
+                        "on_demand": on_demand,
+                        "fallback_policy": fallback_policy,
+                        "paused": paused,
+                    },
+                    extra_body,
                 ),
                 idempotency_key=idempotency_key,
                 extra_headers=extra_headers,
@@ -9225,6 +9255,718 @@ class IamResource(SyncResource):
         )
 
 
+class FunctionsVersionsResource(SyncResource):
+    """A function's versions, and rolling back to one."""
+
+    def list(
+        self,
+        function_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionVersionList:
+        """List a function's versions.
+
+        ``GET /functions/{function_id}/versions``
+
+        Args:
+          function_id: The function's id.
+        """
+        return cast(
+            "FunctionVersionList",
+            self._client.request(
+                "GET",
+                f"/functions/{path_param(function_id)}/versions",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def activate(
+        self,
+        function_id: str,
+        number: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Function:
+        """Serve a version.
+
+        ``POST /functions/{function_id}/versions/{number}/activate``
+
+        Args:
+          function_id: The function's id.
+          number: The version number: 1 for the first deploy, then 2, 3, …
+        """
+        return cast(
+            "Function",
+            self._client.request(
+                "POST",
+                f"/functions/{path_param(function_id)}/versions/{path_param(number)}/activate",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
+class FunctionsKeysResource(SyncResource):
+    """Keys callers send to a function that requires one."""
+
+    def list(
+        self,
+        function_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionKeyList:
+        """List a function's keys.
+
+        ``GET /functions/{function_id}/keys``
+
+        Args:
+          function_id: The function's id.
+        """
+        return cast(
+            "FunctionKeyList",
+            self._client.request(
+                "GET",
+                f"/functions/{path_param(function_id)}/keys",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def create(
+        self,
+        function_id: str,
+        *,
+        name: str,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> CreatedFunctionKey:
+        """Create a function key.
+
+        ``POST /functions/{function_id}/keys``
+
+        Args:
+          function_id: The function's id.
+          name: A name for the key, such as `billing-service`: 1 to 63 lowercase letters,
+              digits and hyphens.
+        """
+        return cast(
+            "CreatedFunctionKey",
+            self._client.request(
+                "POST",
+                f"/functions/{path_param(function_id)}/keys",
+                query=merge_params({}, extra_query),
+                body=merge_params({"name": name}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def revoke(
+        self,
+        function_id: str,
+        key_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionKey:
+        """Revoke a function key.
+
+        ``DELETE /functions/{function_id}/keys/{key_id}``
+
+        Args:
+          function_id: The function's id.
+          key_id: The key's id.
+        """
+        return cast(
+            "FunctionKey",
+            self._client.request(
+                "DELETE",
+                f"/functions/{path_param(function_id)}/keys/{path_param(key_id)}",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
+class FunctionsInvocationsResource(SyncResource):
+    """A function's calls of the last 7 days, with what each printed."""
+
+    def list(
+        self,
+        function_id: str,
+        *,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        cursor: Union[str, NotGiven] = NOT_GIVEN,
+        outcome: Union[str, NotGiven] = NOT_GIVEN,
+        q: Union[str, NotGiven] = NOT_GIVEN,
+        request_id: Union[str, NotGiven] = NOT_GIVEN,
+        since: Union[str, NotGiven] = NOT_GIVEN,
+        until: Union[str, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionInvocationList:
+        """List a function's invocations.
+
+        ``GET /functions/{function_id}/invocations``
+
+        Args:
+          function_id: The function's id.
+          limit: Items per page, 1 to 100.
+          cursor: The previous page's `next_cursor`, to get the next page.
+          outcome: Only these outcomes, comma-separated: `ok`, `error` (the handler threw or
+              returned an error), `timeout`, `crashed`.
+          q: Only invocations with a line containing this text (case-sensitive), at most 200
+              characters on one line.
+          request_id: Only the invocation with this request id, from the response's
+              `X-Request-Id` header.
+          since: Only invocations that started at or after this time (RFC 3339).
+          until: Only invocations that started before this time (RFC 3339).
+        """
+        return cast(
+            "FunctionInvocationList",
+            self._client.request(
+                "GET",
+                f"/functions/{path_param(function_id)}/invocations",
+                query=merge_params(
+                    {
+                        "limit": limit,
+                        "cursor": cursor,
+                        "outcome": outcome,
+                        "q": q,
+                        "request_id": request_id,
+                        "since": since,
+                        "until": until,
+                    },
+                    extra_query,
+                ),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_all(
+        self,
+        function_id: str,
+        *,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        outcome: Union[str, NotGiven] = NOT_GIVEN,
+        q: Union[str, NotGiven] = NOT_GIVEN,
+        request_id: Union[str, NotGiven] = NOT_GIVEN,
+        since: Union[str, NotGiven] = NOT_GIVEN,
+        until: Union[str, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Iterator[FunctionInvocationSummary]:
+        """List a function's invocations, following ``next_cursor`` through every page.
+
+        ``GET /functions/{function_id}/invocations``
+
+        Args:
+          function_id: The function's id.
+          limit: Items per page, 1 to 100.
+          outcome: Only these outcomes, comma-separated: `ok`, `error` (the handler threw or
+              returned an error), `timeout`, `crashed`.
+          q: Only invocations with a line containing this text (case-sensitive), at most 200
+              characters on one line.
+          request_id: Only the invocation with this request id, from the response's
+              `X-Request-Id` header.
+          since: Only invocations that started at or after this time (RFC 3339).
+          until: Only invocations that started before this time (RFC 3339).
+        """
+        return self._client._paginate(
+            f"/functions/{path_param(function_id)}/invocations",
+            query=merge_params(
+                {"limit": limit, "outcome": outcome, "q": q, "request_id": request_id, "since": since, "until": until},
+                extra_query,
+            ),
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+
+    def get(
+        self,
+        function_id: str,
+        request_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionInvocation:
+        """Get an invocation's logs.
+
+        ``GET /functions/{function_id}/invocations/{request_id}``
+
+        Args:
+          function_id: The function's id.
+          request_id: The invocation's request id, from the response's `X-Request-Id`
+              header.
+        """
+        return cast(
+            "FunctionInvocation",
+            self._client.request(
+                "GET",
+                f"/functions/{path_param(function_id)}/invocations/{path_param(request_id)}",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
+class FunctionsSchedulesResource(SyncResource):
+    """Cron and rate schedules that call a function."""
+
+    def list(
+        self,
+        function_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionScheduleList:
+        """List a function's schedules.
+
+        ``GET /functions/{function_id}/schedules``
+
+        Args:
+          function_id: The function's id.
+        """
+        return cast(
+            "FunctionScheduleList",
+            self._client.request(
+                "GET",
+                f"/functions/{path_param(function_id)}/schedules",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def create(
+        self,
+        function_id: str,
+        *,
+        expression: str,
+        time_zone: Union[str, NotGiven] = NOT_GIVEN,
+        description: Union[str, NotGiven] = NOT_GIVEN,
+        input: Union[Any, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionSchedule:
+        """Add a schedule to a function.
+
+        ``POST /functions/{function_id}/schedules``
+
+        Args:
+          function_id: The function's id.
+          expression: Five cron fields (minute hour day-of-month month day-of-week),
+              `@hourly`, `@daily`, `@weekly`, `@monthly`, or `rate(N minutes|hours|days)`.
+          time_zone: An IANA time zone cron is read in.
+          description: A note for people, on one line.
+          input: Any JSON value, at most 8 KiB, passed to every run as the event's `input`.
+        """
+        return cast(
+            "FunctionSchedule",
+            self._client.request(
+                "POST",
+                f"/functions/{path_param(function_id)}/schedules",
+                query=merge_params({}, extra_query),
+                body=merge_params(
+                    {"expression": expression, "time_zone": time_zone, "description": description, "input": input},
+                    extra_body,
+                ),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def update(
+        self,
+        function_id: str,
+        schedule_id: str,
+        *,
+        expression: Union[str, NotGiven] = NOT_GIVEN,
+        time_zone: Union[str, NotGiven] = NOT_GIVEN,
+        description: Union[str, NotGiven] = NOT_GIVEN,
+        input: Union[Any, NotGiven] = NOT_GIVEN,
+        state: Union[Literal["active", "paused"], NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionSchedule:
+        """Change a schedule.
+
+        ``PATCH /functions/{function_id}/schedules/{schedule_id}``
+
+        Args:
+          function_id: The function's id.
+          schedule_id: The schedule's id.
+          expression: As when adding one.
+          time_zone: As when adding one.
+          input: Any JSON value, at most 8 KiB; null removes it.
+          state: `paused` stops runs; `active` resumes them from the next match.
+        """
+        return cast(
+            "FunctionSchedule",
+            self._client.request(
+                "PATCH",
+                f"/functions/{path_param(function_id)}/schedules/{path_param(schedule_id)}",
+                query=merge_params({}, extra_query),
+                body=merge_params(
+                    {
+                        "expression": expression,
+                        "time_zone": time_zone,
+                        "description": description,
+                        "input": input,
+                        "state": state,
+                    },
+                    extra_body,
+                ),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def delete(
+        self,
+        function_id: str,
+        schedule_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> None:
+        """Delete a schedule.
+
+        ``DELETE /functions/{function_id}/schedules/{schedule_id}``
+
+        Args:
+          function_id: The function's id.
+          schedule_id: The schedule's id.
+        """
+        self._client.request(
+            "DELETE",
+            f"/functions/{path_param(function_id)}/schedules/{path_param(schedule_id)}",
+            query=merge_params({}, extra_query),
+            idempotency_key=idempotency_key,
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+        return None
+
+
+class FunctionsResource(FunctionsHelpers):
+    """Serverless functions: code on its own URL, on a schedule, or invoked here."""
+
+    versions: FunctionsVersionsResource
+    keys: FunctionsKeysResource
+    invocations: FunctionsInvocationsResource
+    schedules: FunctionsSchedulesResource
+
+    def __init__(self, client: SyncAPIClient) -> None:
+        super().__init__(client)
+        self.versions = FunctionsVersionsResource(client)
+        self.keys = FunctionsKeysResource(client)
+        self.invocations = FunctionsInvocationsResource(client)
+        self.schedules = FunctionsSchedulesResource(client)
+
+    def list(
+        self,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionList:
+        """List functions.
+
+        ``GET /functions``
+        """
+        return cast(
+            "FunctionList",
+            self._client.request(
+                "GET",
+                "/functions",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def create(
+        self,
+        *,
+        name: str,
+        zone_id: str,
+        auth: Union[Literal["key", "public"], NotGiven] = NOT_GIVEN,
+        max_concurrency: Union[int, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> CreatedFunction:
+        """Create a function.
+
+        ``POST /functions``
+
+        Args:
+          name: 1 to 63 lowercase letters, digits and hyphens, starting with a letter;
+              unique in its zone.
+          zone_id: The zone the function runs in, such as `af-abj-2`.
+          auth: `key` (the default) needs one of the function's keys; `public` lets anyone
+              with the URL call it.
+          max_concurrency: The most requests it serves at once.
+        """
+        return cast(
+            "CreatedFunction",
+            self._client.request(
+                "POST",
+                "/functions",
+                query=merge_params({}, extra_query),
+                body=merge_params(
+                    {"name": name, "zone_id": zone_id, "auth": auth, "max_concurrency": max_concurrency}, extra_body
+                ),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def get(
+        self,
+        function_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Function:
+        """Get a function.
+
+        ``GET /functions/{function_id}``
+
+        Args:
+          function_id: The function's id.
+        """
+        return cast(
+            "Function",
+            self._client.request(
+                "GET",
+                f"/functions/{path_param(function_id)}",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def update(
+        self,
+        function_id: str,
+        *,
+        auth: Union[Literal["key", "public"], NotGiven] = NOT_GIVEN,
+        max_concurrency: Union[int, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Function:
+        """Change a function.
+
+        ``PATCH /functions/{function_id}``
+
+        Args:
+          function_id: The function's id.
+          auth: `key` or `public`.
+          max_concurrency: The most requests it serves at once.
+        """
+        return cast(
+            "Function",
+            self._client.request(
+                "PATCH",
+                f"/functions/{path_param(function_id)}",
+                query=merge_params({}, extra_query),
+                body=merge_params({"auth": auth, "max_concurrency": max_concurrency}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def delete(
+        self,
+        function_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Delete a function.
+
+        ``DELETE /functions/{function_id}``
+
+        Args:
+          function_id: The function's id.
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "DELETE",
+                f"/functions/{path_param(function_id)}",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def deploy(
+        self,
+        function_id: str,
+        *,
+        runtime: Literal["nodejs22", "python3.13"],
+        source: DeployFunctionRequestSource,
+        handler: Union[str, NotGiven] = NOT_GIVEN,
+        memory_mib: Union[int, NotGiven] = NOT_GIVEN,
+        timeout_seconds: Union[int, NotGiven] = NOT_GIVEN,
+        environment: Union[List[FunctionEnvironmentVariable], NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionDeployment:
+        """Deploy a function.
+
+        ``POST /functions/{function_id}/deploy``
+
+        Args:
+          function_id: The function's id.
+          runtime: The language runtime.
+          handler: What to call: `file.export` for Node.js (default `index.handler`) or
+              `module.function` for Python (default `main.handler`).
+          memory_mib: Memory per instance, in MiB.
+          timeout_seconds: How long one request may run.
+          environment: Environment variables, at most 4 KiB in all.
+          source: The single source file.
+        """
+        return cast(
+            "FunctionDeployment",
+            self._client.request(
+                "POST",
+                f"/functions/{path_param(function_id)}/deploy",
+                query=merge_params({}, extra_query),
+                body=merge_params(
+                    {
+                        "runtime": runtime,
+                        "handler": handler,
+                        "memory_mib": memory_mib,
+                        "timeout_seconds": timeout_seconds,
+                        "environment": environment,
+                        "source": source,
+                    },
+                    extra_body,
+                ),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def invoke(
+        self,
+        function_id: str,
+        body: Any,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionInvokeResult:
+        """Invoke a function.
+
+        ``POST /functions/{function_id}/invocations``
+
+        Not replayed by the API, so it is sent once and not retried after an error.
+
+        Args:
+          function_id: The function's id.
+          body: The JSON value sent as the body.
+        """
+        return cast(
+            "FunctionInvokeResult",
+            self._client.request(
+                "POST",
+                f"/functions/{path_param(function_id)}/invocations",
+                query=merge_params({}, extra_query),
+                body=body,
+                idempotency_key=idempotency_key,
+                no_replay=True,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def get_metrics(
+        self,
+        function_id: str,
+        *,
+        period: Union[Literal["1h", "6h", "24h", "7d", "14d"], NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionMetrics:
+        """Get a function's metrics.
+
+        ``GET /functions/{function_id}/metrics``
+
+        Args:
+          function_id: The function's id.
+          period: How far back: `1h` in 1-minute steps, `6h` in 5-minute steps, `24h` (the
+              default) in 15-minute steps, `7d` in hourly steps, `14d` in 3-hour steps.
+        """
+        return cast(
+            "FunctionMetrics",
+            self._client.request(
+                "GET",
+                f"/functions/{path_param(function_id)}/metrics",
+                query=merge_params({"period": period}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
 class RegistryNamespaceResource(SyncResource):
     """Your organization's namespace, which every image name starts with."""
 
@@ -12472,8 +13214,8 @@ class BucketsResource(SyncResource):
           versioning: Keep earlier versions of overwritten and deleted objects.
           encryption: Default server-side encryption for newly written objects (`none` or
               `sse_s3`).
-          public_prefixes: Replaces the public prefixes; an empty list makes the bucket
-              wholly private.
+          public_prefixes: Replaces the public prefixes: `[""]` (one empty prefix) makes
+              every object public read, and an empty list makes the bucket wholly private.
         """
         return cast(
             "UpdatedBucket",
@@ -12854,6 +13596,7 @@ class Resources:
     migrate: MigrateResource
     certificates: CertificatesResource
     iam: IamResource
+    functions: FunctionsResource
     registry: RegistryResource
     dns: DnsResource
     domains: DomainsResource
@@ -12880,6 +13623,7 @@ class Resources:
         self.migrate = MigrateResource(client)
         self.certificates = CertificatesResource(client)
         self.iam = IamResource(client)
+        self.functions = FunctionsResource(client)
         self.registry = RegistryResource(client)
         self.dns = DnsResource(client)
         self.domains = DomainsResource(client)
