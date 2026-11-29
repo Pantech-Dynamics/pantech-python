@@ -375,6 +375,9 @@ class OperationSpec:
     body_extra_allowed: bool
     returns: str  # a type expression, "None", "bytes", "octet-stream", "text", "yaml" or "stream"
     page_item: Optional[str]  # the item type when the response is a cursor page
+    # True when the JSON body is any value rather than an object (a function
+    # invoke's event): the method takes it whole as `body`.
+    value_body: bool = False
 
 
 def _param_schema(reg: TypeRegistry, p: Dict[str, Any]) -> Dict[str, Any]:
@@ -415,6 +418,7 @@ def build_operations(reg: TypeRegistry, skip: FrozenSet[str] = frozenset()) -> D
         body_params: List[Param] = []
         has_body = False
         binary_body = False
+        value_body = False
         extra_allowed = True
         rb = op.get("requestBody")
         if rb:
@@ -428,9 +432,13 @@ def build_operations(reg: TypeRegistry, skip: FrozenSet[str] = frozenset()) -> D
                 extra_allowed = resolved.get("additionalProperties") is not False
                 td = reg.defs.get(type_name)
                 if td is None:
-                    raise SystemExit(f"{op_id}: request body is not an object")
-                for fname, ftype, req, fdoc in _all_fields(reg, td):
-                    body_params.append(Param(name=fname, wire=fname, type=ftype, required=req, doc=fdoc))
+                    if resolved.get("type") == "object" or resolved.get("properties"):
+                        raise SystemExit(f"{op_id}: request body is an object the generator cannot name")
+                    # Any JSON value, sent as it is (a function invoke's event).
+                    has_body, value_body, extra_allowed = False, True, False
+                else:
+                    for fname, ftype, req, fdoc in _all_fields(reg, td):
+                        body_params.append(Param(name=fname, wire=fname, type=ftype, required=req, doc=fdoc))
             elif "application/octet-stream" in rb_content:
                 binary_body = True
                 extra_allowed = False
@@ -452,6 +460,7 @@ def build_operations(reg: TypeRegistry, skip: FrozenSet[str] = frozenset()) -> D
             body_extra_allowed=extra_allowed,
             returns=returns,
             page_item=page_item,
+            value_body=value_body,
         )
     return ops
 

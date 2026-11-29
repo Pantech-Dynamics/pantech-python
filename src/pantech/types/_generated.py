@@ -91,6 +91,9 @@ __all__ = [
     "CreateDNSZoneRequest",
     "CreateDatabaseRequest",
     "CreateFirewallRuleRequest",
+    "CreateFunctionKeyRequest",
+    "CreateFunctionRequest",
+    "CreateFunctionScheduleRequest",
     "CreateIamTeamRequest",
     "CreateInstanceRequest",
     "CreateInstanceRequestAddressRotation",
@@ -111,6 +114,8 @@ __all__ = [
     "CreateVolumeRequest",
     "CreateWebhookRequest",
     "CreatedBucket",
+    "CreatedFunction",
+    "CreatedFunctionKey",
     "CreatedObjectStorageKey",
     "CreditOutlook",
     "CreditPurchase",
@@ -152,6 +157,10 @@ __all__ = [
     "DeleteBucketObjectsBodyItemsItem",
     "DeleteBucketObjectsResponse",
     "DeleteBucketObjectsResponseFailedItem",
+    "DeployFunctionMultipart",
+    "DeployFunctionRequest",
+    "DeployFunctionRequestSource",
+    "DeployFunctionSettings",
     "DiskOffering",
     "DiskOfferingList",
     "Domain",
@@ -175,6 +184,25 @@ __all__ = [
     "FirewallRule",
     "FirewallRuleFields",
     "FirewallRuleList",
+    "Function",
+    "FunctionDeployment",
+    "FunctionEnvironmentVariable",
+    "FunctionInvocation",
+    "FunctionInvocationList",
+    "FunctionInvocationSummary",
+    "FunctionInvokeResult",
+    "FunctionKey",
+    "FunctionKeyList",
+    "FunctionList",
+    "FunctionLogLine",
+    "FunctionMetrics",
+    "FunctionMetricsCounts",
+    "FunctionMetricsMonth",
+    "FunctionMetricsPoint",
+    "FunctionSchedule",
+    "FunctionScheduleList",
+    "FunctionVersion",
+    "FunctionVersionList",
     "GeneratedSSHKey",
     "GetBucketCORSResponse",
     "GetBucketCORSResponseRulesItem",
@@ -429,6 +457,8 @@ __all__ = [
     "UpdateDNSZoneRequest",
     "UpdateDomainContactRequest",
     "UpdateDomainRequest",
+    "UpdateFunctionRequest",
+    "UpdateFunctionScheduleRequest",
     "UpdateIamSettingsRequest",
     "UpdateIamTeamRequest",
     "UpdateKubernetesClusterRequest",
@@ -1003,6 +1033,27 @@ class CreateFirewallRuleRequest(_CreateFirewallRuleRequestRequired, total=False)
     action: Literal["allow", "deny"]
 
 
+class CreateFunctionKeyRequest(TypedDict):
+    # A name for the key, such as `billing-service`: 1 to 63 lowercase letters, digits and
+    # hyphens.
+    name: str
+
+
+class _CreateFunctionRequestRequired(TypedDict):
+    # 1 to 63 lowercase letters, digits and hyphens, starting with a letter; unique in its zone.
+    name: str
+    # The zone the function runs in, such as `af-abj-2`.
+    zone_id: str
+
+
+class CreateFunctionRequest(_CreateFunctionRequestRequired, total=False):
+    # `key` (the default) needs one of the function's keys; `public` lets anyone with the URL
+    # call it.
+    auth: Literal["key", "public"]
+    # The most requests it serves at once.
+    max_concurrency: int
+
+
 class _CreateInstanceRequestAddressRotationRequired(TypedDict):
     schedule: Literal["every_12_hours", "daily", "weekly", "monthly"]
 
@@ -1104,6 +1155,135 @@ class CreateLoadBalancerRequest(_CreateLoadBalancerRequestRequired, total=False)
     instance_ids: List[str]
 
 
+class Function(TypedDict):
+    """A function: code that runs on each request to its URL."""
+
+    # The function's id, starting `fn_`.
+    id: str
+    # The function's name.
+    name: str
+    # The zone it runs in.
+    zone_id: str
+    # Where it answers: `https://<random>.fn.pantechdynamics.com`.
+    url: str
+    # `key`: callers send one of its keys.
+    auth: Literal["key", "public"]
+    # The most requests it serves at once.
+    max_concurrency: int
+    # The newest version's number; 0 before the first deploy.
+    latest_version: int
+    # The version serving; 0 until a build first succeeds.
+    active_version: int
+    # `active`, or `deleted` once deleted.
+    state: Literal["active", "deleted"]
+    # When it was created.
+    created_at: str
+
+
+class CreatedFunction(Function):
+    """A new function, and the operation that recorded it (already `succeeded`)."""
+
+    # The operation that created the function.
+    operation_id: str
+
+
+class FunctionKey(TypedDict):
+    """A key a `key` function is called with, without the key itself."""
+
+    # The key's id, starting `fnk_`.
+    id: str
+    # The function it opens.
+    function_id: str
+    # The key's name.
+    name: str
+    # The key's last four characters, to tell keys apart.
+    hint: str
+    # When it was created.
+    created_at: str
+    # When it was revoked; null while it works.
+    revoked_at: Optional[str]
+
+
+class CreatedFunctionKey(FunctionKey):
+    """A new key. `key` is shown only here."""
+
+    # The key itself, starting `pfk_`.
+    key: str
+
+
+class DeployFunctionMultipart(TypedDict):
+    spec: DeployFunctionSettings
+    # The zip: at most 25 MiB zipped and 250 MiB unpacked, files and folders only.
+    code: str
+
+
+class DeployFunctionRequestSource(TypedDict):
+    """The single source file."""
+
+    # The file's name, such as `index.mjs` or `main.py`, with no folders.
+    filename: str
+    # The file's text, at most 256 KiB.
+    content: str
+
+
+class _DeployFunctionRequestRequired(TypedDict):
+    # The language runtime.
+    runtime: Literal["nodejs22", "python3.13"]
+    # The single source file.
+    source: DeployFunctionRequestSource
+
+
+class DeployFunctionRequest(_DeployFunctionRequestRequired, total=False):
+    """A deploy of one inline file."""
+
+    # What to call: `file.export` for Node.js (default `index.handler`) or `module.function` for
+    # Python (default `main.handler`).
+    handler: str
+    # Memory per instance, in MiB.
+    memory_mib: int
+    # How long one request may run.
+    timeout_seconds: int
+    # Environment variables, at most 4 KiB in all.
+    environment: List[FunctionEnvironmentVariable]
+
+
+class _DeployFunctionSettingsRequired(TypedDict):
+    # The language runtime.
+    runtime: Literal["nodejs22", "python3.13"]
+
+
+class DeployFunctionSettings(_DeployFunctionSettingsRequired, total=False):
+    # What to call: `file.export` for Node.js (default `index.handler`) or `module.function` for
+    # Python (default `main.handler`).
+    handler: str
+    # Memory per instance, in MiB.
+    memory_mib: int
+    # How long one request may run.
+    timeout_seconds: int
+    # Environment variables, at most 4 KiB in all.
+    environment: List[FunctionEnvironmentVariable]
+
+
+class FunctionDeployment(TypedDict):
+    """A deploy that was accepted: the new version, and the operation building it."""
+
+    # The build. Poll `GET /public/v1/operations/{operation_id}` (also the `Location` header)
+    # until it is `succeeded` or `failed`.
+    operation_id: str
+    # The operation's status when accepted, usually `submitting`.
+    status: str
+    version: FunctionVersion
+
+
+class FunctionEnvironmentVariable(TypedDict):
+    # Letters, digits and underscores, not starting with a digit or `PANTECH_`.
+    name: str
+    # The value. Empty when reading a secret variable: secret values are never returned.
+    value: str
+    # Stored encrypted and never returned.
+    secret: bool
+
+
 class _BucketRequired(TypedDict):
     # The bucket's id, starting `bkt_`.
     id: str
@@ -1189,7 +1369,8 @@ class UpdateBucketRequest(TypedDict, total=False):
     versioning: bool
     # Default server-side encryption for newly written objects (`none` or `sse_s3`).
     encryption: Literal["none", "sse_s3"]
-    # Replaces the public prefixes; an empty list makes the bucket wholly private.
+    # Replaces the public prefixes: `[""]` (one empty prefix) makes every object public read,
+    # and an empty list makes the bucket wholly private.
     public_prefixes: List[str]
 
 
@@ -1286,6 +1467,256 @@ class CreateObjectStorageKeyRequest(_CreateObjectStorageKeyRequestRequired, tota
     prefixes: List[str]
     # When the key stops working, RFC 3339, in the future and at most 10 years ahead.
     expires_at: str
+
+
+class FunctionKeyList(TypedDict):
+    data: List[FunctionKey]
+
+
+class FunctionSchedule(TypedDict):
+    """A timetable the function is called on."""
+
+    # The schedule's id, starting `fns_`.
+    id: str
+    # The function it calls.
+    function_id: str
+    # Five cron fields, a shortcut such as `@daily`, or `rate(N minutes|hours|days)`.
+    expression: str
+    # The IANA time zone cron is read in.
+    time_zone: str
+    # A note for people; empty when none.
+    description: str
+    # JSON passed to every run as the event's `input`; null when none.
+    input: Any
+    # `active` runs on the timetable; `paused` does not.
+    state: Literal["active", "paused"]
+    # When it runs next; null while paused.
+    next_run_at: Optional[str]
+    # When the last run was due; null before the first.
+    last_run_at: Optional[str]
+    # How the last run ended: `ok`, `error`, `timeout` or `crashed` as for any call;
+    # `not_serving` (no version was serving), `suspended`, `throttled` (at the concurrency
+    # limit), `busy` (no capacity), or `failed` (it could not be called).
+    last_outcome: Optional[str]
+    # The last run's request id, to find its logs; null when it did not reach the code.
+    last_request_id: Optional[str]
+    # When it was added.
+    created_at: str
+
+
+class FunctionScheduleList(TypedDict):
+    data: List[FunctionSchedule]
+
+
+class _CreateFunctionScheduleRequestRequired(TypedDict):
+    # Five cron fields (minute hour day-of-month month day-of-week), `@hourly`, `@daily`,
+    # `@weekly`, `@monthly`, or `rate(N minutes|hours|days)`.
+    expression: str
+
+
+class CreateFunctionScheduleRequest(_CreateFunctionScheduleRequestRequired, total=False):
+    # An IANA time zone cron is read in.
+    time_zone: str
+    # A note for people, on one line.
+    description: str
+    # Any JSON value, at most 8 KiB, passed to every run as the event's `input`.
+    input: Any
+
+
+class UpdateFunctionScheduleRequest(TypedDict, total=False):
+    """The fields to change; the rest stay."""
+
+    # As when adding one.
+    expression: str
+    # As when adding one.
+    time_zone: str
+    description: str
+    # Any JSON value, at most 8 KiB; null removes it.
+    input: Any
+    # `paused` stops runs; `active` resumes them from the next match.
+    state: Literal["active", "paused"]
+
+
+class FunctionList(TypedDict):
+    data: List[Function]
+
+
+class FunctionVersion(TypedDict):
+    """One deploy of a function's code and settings."""
+
+    # The version's id, starting `fnv_`.
+    id: str
+    # The function.
+    function_id: str
+    # 1 for the first deploy, then 2, 3, …
+    number: int
+    # The language runtime.
+    runtime: Literal["nodejs22", "python3.13"]
+    # What is called on each request.
+    handler: str
+    # Memory per instance, in MiB.
+    memory_mib: int
+    # How long one request may run.
+    timeout_seconds: int
+    # Its environment variables; secret ones without their values.
+    environment: List[FunctionEnvironmentVariable]
+    # The SHA-256 of the zip that was deployed, in hex.
+    code_sha256: str
+    # `building`, then `ready` (it can serve) or `failed`.
+    state: Literal["building", "ready", "failed"]
+    # Why the build failed; null otherwise.
+    failure_reason: Optional[str]
+    # It is the version serving.
+    active: bool
+    # When it was deployed.
+    created_at: str
+    # When its build finished; null while building.
+    finished_at: Optional[str]
+
+
+class FunctionInvocationSummary(TypedDict):
+    """One call of a function, without its lines."""
+
+    # The call's request id, as its response's `X-Request-Id` header gave it.
+    request_id: str
+    # The version that served it.
+    version: int
+    # When the call started.
+    started_at: str
+    # How long it ran, in milliseconds.
+    duration_ms: float
+    # `ok` it returned; `error` it threw or returned an error; `timeout` it ran past its
+    # timeout; `crashed` its process exited.
+    outcome: Literal["ok", "error", "timeout", "crashed"]
+    # The HTTP status the caller received.
+    status: int
+    # How many lines it printed.
+    line_count: int
+    # Bytes of output left out because the call printed more than 256 KiB; 0 when nothing was.
+    dropped_bytes: int
+
+
+class FunctionInvocation(TypedDict):
+    """One call of a function with every line its code printed."""
+
+    # The call's request id, as its response's `X-Request-Id` header gave it.
+    request_id: str
+    # The version that served it.
+    version: int
+    # When the call started.
+    started_at: str
+    # How long it ran, in milliseconds.
+    duration_ms: float
+    # `ok` it returned; `error` it threw or returned an error; `timeout` it ran past its
+    # timeout; `crashed` its process exited.
+    outcome: Literal["ok", "error", "timeout", "crashed"]
+    # The HTTP status the caller received.
+    status: int
+    # How many lines it printed.
+    line_count: int
+    # Bytes of output left out because the call printed more than 256 KiB; 0 when nothing was.
+    dropped_bytes: int
+    # Every line it printed, in order.
+    lines: List[FunctionLogLine]
+
+
+class FunctionLogLine(TypedDict):
+    # When the line was printed.
+    at: str
+    # Where it was printed.
+    stream: Literal["stdout", "stderr"]
+    # The line, without its newline.
+    text: str
+
+
+class FunctionInvokeResult(TypedDict):
+    # The call's request id; its logs are under this id.
+    request_id: str
+    # The version that ran.
+    version: int
+    # `ok` the handler returned; `error` it threw or returned an error; `timeout` it ran past
+    # its timeout; `crashed` its runtime stopped.
+    outcome: Literal["ok", "error", "timeout", "crashed"]
+    # How long the handler ran, in milliseconds.
+    duration_ms: float
+    # What the handler returned, as JSON, when `outcome` is `ok`; otherwise null.
+    response: Any
+
+
+class FunctionMetricsCounts(TypedDict):
+    # Calls that reached the handler.
+    requests: int
+    # Of those, calls whose handler threw or returned an error.
+    errors: int
+    # Of those, calls that ran past the function's timeout.
+    timeouts: int
+    # Of those, calls whose runtime stopped.
+    crashes: int
+    # Calls refused with 429 because the function was running as many requests as its
+    # concurrency limit allows.
+    throttled: int
+    # Calls refused with 503 for want of free capacity.
+    busy: int
+    # Calls that had to start a new instance first.
+    cold_starts: int
+    # Average time the handler ran, in milliseconds.
+    avg_duration_ms: Optional[float]
+    # Median duration, in milliseconds.
+    p50_ms: Optional[float]
+    # 95th-percentile duration, in milliseconds.
+    p95_ms: Optional[float]
+    # 99th-percentile duration, in milliseconds.
+    p99_ms: Optional[float]
+    # Average time a cold start took before the handler ran, in milliseconds; null with no cold
+    # starts.
+    avg_startup_ms: Optional[float]
+
+
+class FunctionMetricsPoint(FunctionMetricsCounts):
+    # When the step starts.
+    start: str
+
+
+class FunctionMetricsMonth(TypedDict):
+    """Metered usage since the start of this month (UTC), in whole hours; the current hour is added once it ends."""
+
+    # Billable calls.
+    requests: int
+    # Memory multiplied by duration, in GiB-seconds.
+    gib_seconds: float
+
+
+class FunctionMetrics(TypedDict):
+    period: Literal["1h", "6h", "24h", "7d", "14d"]
+    # Start of the first step.
+    since: str
+    # End of the last step, which is still in progress.
+    until: str
+    # Length of each step.
+    step_seconds: int
+    # One per step, oldest first, empty steps included.
+    points: List[FunctionMetricsPoint]
+    total: FunctionMetricsCounts
+    # Metered usage since the start of this month (UTC), in whole hours; the current hour is
+    # added once it ends.
+    month: FunctionMetricsMonth
+
+
+class FunctionInvocationList(TypedDict):
+    data: List[FunctionInvocationSummary]
+    # Pass as `cursor` for older invocations; null on the last page.
+    next_cursor: Optional[str]
+
+
+class FunctionVersionList(TypedDict):
+    data: List[FunctionVersion]
+
+
+class UpdateFunctionRequest(TypedDict, total=False):
+    # `key` or `public`.
+    auth: Literal["key", "public"]
+    # The most requests it serves at once.
+    max_concurrency: int
 
 
 class UpdateLoadBalancerRequest(TypedDict, total=False):
@@ -2733,6 +3164,11 @@ class PutAddressRotationRequest(_PutAddressRotationRequestRequired, total=False)
     connections: Literal["keep", "move"]
     # Allow rotate now. Needs it enabled for your organization.
     on_demand: bool
+    # What happens if the dynamic IP path becomes unreachable.
+    fallback_policy: Literal["static", "block"]
+    # When true, pauses scheduled rotations while holding the current dynamic IP (billing
+    # continues at the active tier; rotate now still works).
+    paused: bool
 
 
 class _AddressRotationRequired(TypedDict):
@@ -2741,6 +3177,10 @@ class _AddressRotationRequired(TypedDict):
     connections: Literal["keep", "move"]
     # Whether rotate now is allowed.
     on_demand: bool
+    # `static`: falls back to the instance's static IP if unreachable.
+    fallback_policy: Literal["static", "block"]
+    # Whether scheduled rotations are currently paused to hold the active dynamic IP.
+    paused: bool
     # `enabling` until the first dynamic IP is ready, `active`, `degraded` (active on reduced
     # capacity, or the dynamic IP is not reachable and outbound traffic uses the instance's
     # static IP until it is restored; see `failure_reason`), `disabling`, `off`, or `failed`

@@ -6,6 +6,19 @@ All notable changes to the `pantech` package. The newest version heading
 
 ## Unreleased
 
+## 0.8.0 (2026-11-29)
+
+- Serverless functions: `client.functions` covers every functions operation of the public API.
+  `list`, `create`, `get`, `update` and `delete`; `deploy` for one inline file and `deploy_zip`
+  for a zip of a folder (multipart, dependencies installed at build), both with environment
+  variables and secrets; `invoke(function_id, event)` (sent once, not retried);
+  `versions.list` and `versions.activate`; `keys.list`, `keys.create` and `keys.revoke`;
+  `invocations.list`, `invocations.list_all` and `invocations.get` for logs; `get_metrics`; and
+  `schedules.list`, `create`, `update` (pause and resume) and `delete`. Sync and async.
+- The resource generator takes a request body that is any JSON value, passed whole as `body`.
+- `pantech.iam.MANAGED_POLICY_IDS` includes `pol_pantech_functions_admin`.
+- Types follow the latest spec, including dynamic IP's `fallback_policy` and `paused`.
+
 ## 0.7.1 (2026-11-28)
 
 - `pantech.iam.MANAGED_POLICY_IDS` includes Pantech's six new managed policies:
