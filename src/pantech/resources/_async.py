@@ -9875,8 +9875,10 @@ class AsyncFunctionsResource(AsyncFunctionsHelpers):
         Args:
           function_id: The function's id.
           runtime: The language runtime and version.
-          handler: What to call. Node.js, Bun, Ruby and PHP: `file.export` (default
-              `index.handler`; Ruby `handler.handler`).
+          handler: What to call: `file.export` for Node.js, Bun, Ruby and PHP (default
+              `index.handler`, Ruby `handler.handler`), `module.function` for Python (default
+              `main.handler`), or `main.Name` for Go, an exported function of package main
+              (default `main.Handler`).
           memory_mib: Memory per instance, in MiB.
           timeout_seconds: How long one request may run.
           environment: Environment variables, at most 4 KiB in all.

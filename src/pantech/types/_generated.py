@@ -1238,8 +1238,9 @@ class _DeployFunctionRequestRequired(TypedDict):
 class DeployFunctionRequest(_DeployFunctionRequestRequired, total=False):
     """A deploy of one inline file."""
 
-    # What to call. Node.js, Bun, Ruby and PHP: `file.export` (default `index.handler`; Ruby
-    # `handler.handler`).
+    # What to call: `file.export` for Node.js, Bun, Ruby and PHP (default `index.handler`, Ruby
+    # `handler.handler`), `module.function` for Python (default `main.handler`), or `main.Name`
+    # for Go, an exported function of package main (default `main.Handler`).
     handler: str
     # Memory per instance, in MiB.
     memory_mib: int
@@ -1257,8 +1258,9 @@ class _DeployFunctionSettingsRequired(TypedDict):
 
 
 class DeployFunctionSettings(_DeployFunctionSettingsRequired, total=False):
-    # What to call. Node.js, Bun, Ruby and PHP: `file.export` (default `index.handler`; Ruby
-    # `handler.handler`).
+    # What to call: `file.export` for Node.js, Bun, Ruby and PHP (default `index.handler`, Ruby
+    # `handler.handler`), `module.function` for Python (default `main.handler`), or `main.Name`
+    # for Go, an exported function of package main (default `main.Handler`).
     handler: str
     # Memory per instance, in MiB.
     memory_mib: int
