@@ -1227,8 +1227,10 @@ class DeployFunctionRequestSource(TypedDict):
 
 
 class _DeployFunctionRequestRequired(TypedDict):
-    # The language runtime.
-    runtime: Literal["nodejs22", "python3.13"]
+    # The language runtime and version.
+    runtime: Literal[
+        "nodejs22", "nodejs24", "python3.12", "python3.13", "python3.14", "bun1.3", "go1.25", "ruby3.3", "php8.4"
+    ]
     # The single source file.
     source: DeployFunctionRequestSource
 
@@ -1236,8 +1238,9 @@ class _DeployFunctionRequestRequired(TypedDict):
 class DeployFunctionRequest(_DeployFunctionRequestRequired, total=False):
     """A deploy of one inline file."""
 
-    # What to call: `file.export` for Node.js (default `index.handler`) or `module.function` for
-    # Python (default `main.handler`).
+    # What to call: `file.export` for Node.js, Bun, Ruby and PHP (default `index.handler`, Ruby
+    # `handler.handler`), `module.function` for Python (default `main.handler`), or `main.Name`
+    # for Go, an exported function of package main (default `main.Handler`).
     handler: str
     # Memory per instance, in MiB.
     memory_mib: int
@@ -1248,13 +1251,16 @@ class DeployFunctionRequest(_DeployFunctionRequestRequired, total=False):
 
 
 class _DeployFunctionSettingsRequired(TypedDict):
-    # The language runtime.
-    runtime: Literal["nodejs22", "python3.13"]
+    # The language runtime and version.
+    runtime: Literal[
+        "nodejs22", "nodejs24", "python3.12", "python3.13", "python3.14", "bun1.3", "go1.25", "ruby3.3", "php8.4"
+    ]
 
 
 class DeployFunctionSettings(_DeployFunctionSettingsRequired, total=False):
-    # What to call: `file.export` for Node.js (default `index.handler`) or `module.function` for
-    # Python (default `main.handler`).
+    # What to call: `file.export` for Node.js, Bun, Ruby and PHP (default `index.handler`, Ruby
+    # `handler.handler`), `module.function` for Python (default `main.handler`), or `main.Name`
+    # for Go, an exported function of package main (default `main.Handler`).
     handler: str
     # Memory per instance, in MiB.
     memory_mib: int
@@ -1550,8 +1556,10 @@ class FunctionVersion(TypedDict):
     function_id: str
     # 1 for the first deploy, then 2, 3, …
     number: int
-    # The language runtime.
-    runtime: Literal["nodejs22", "python3.13"]
+    # The language runtime and version.
+    runtime: Literal[
+        "nodejs22", "nodejs24", "python3.12", "python3.13", "python3.14", "bun1.3", "go1.25", "ruby3.3", "php8.4"
+    ]
     # What is called on each request.
     handler: str
     # Memory per instance, in MiB.

@@ -337,7 +337,7 @@ applies to a member, `client.iam.settings` the organization's `member_baseline`,
 fn = client.functions.create(name="hello", zone_id="af-abj-1", auth="public")
 client.functions.deploy(
     fn["id"],
-    runtime="python3.13",
+    runtime="python3.14",
     environment=[{"name": "TOKEN", "value": os.environ["TOKEN"], "secret": True}],
     source={
         "filename": "main.py",
@@ -345,7 +345,10 @@ client.functions.deploy(
     },
 )
 # Or a zip of a folder, with requirements.txt installed at build:
-# client.functions.deploy_zip(fn["id"], {"runtime": "python3.13"}, Path("fn.zip").read_bytes())
+# client.functions.deploy_zip(fn["id"], {"runtime": "python3.14"}, Path("fn.zip").read_bytes())
+# Runtimes: nodejs22, nodejs24, python3.12, python3.13, python3.14, bun1.3, go1.25,
+# ruby3.3 and php8.4. A zip's package.json, requirements.txt, go.mod, Gemfile or
+# composer.json dependencies are installed at build.
 
 result = client.functions.invoke(fn["id"], {"query": {"name": "Ada"}})
 for call in client.functions.invocations.list_all(fn["id"], outcome="error"):
