@@ -101,7 +101,7 @@ from ..types._generated import (
     FunctionAsyncInvocation,
     FunctionAsyncInvocationList,
     FunctionDeployment,
-    FunctionEnvironmentVariable,
+    FunctionEnvironmentVariableInput,
     FunctionInvocation,
     FunctionInvocationList,
     FunctionInvocationSummary,
@@ -112,6 +112,7 @@ from ..types._generated import (
     FunctionMetrics,
     FunctionSchedule,
     FunctionScheduleList,
+    FunctionSecretList,
     FunctionVersionList,
     GeneratedSSHKey,
     GetBucketCORSResponse,
@@ -227,6 +228,7 @@ from ..types._generated import (
     ServerCopyAWSSource,
     ServerCopyList,
     ServerCopyTemplate,
+    SetFunctionSecretsRequestSecretsItem,
     SignBucketMultipartPartResponse,
     SignBucketMultipartPartsResponse,
     Snapshot,
@@ -9385,6 +9387,85 @@ class AsyncFunctionsAsyncInvocationsResource(AsyncResource):
         )
 
 
+class AsyncFunctionsSecretsResource(AsyncResource):
+    """functions.secrets"""
+
+    async def list(
+        self,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionSecretList:
+        """List function secrets.
+
+        ``GET /function-secrets``
+        """
+        return cast(
+            "FunctionSecretList",
+            await self._client.request(
+                "GET",
+                "/function-secrets",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def set(
+        self,
+        *,
+        secrets: List[SetFunctionSecretsRequestSecretsItem],
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FunctionSecretList:
+        """Set function secrets.
+
+        ``PUT /function-secrets``
+        """
+        return cast(
+            "FunctionSecretList",
+            await self._client.request(
+                "PUT",
+                "/function-secrets",
+                query=merge_params({}, extra_query),
+                body=merge_params({"secrets": secrets}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def delete(
+        self,
+        name: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> None:
+        """Delete a function secret.
+
+        ``DELETE /function-secrets/{name}``
+
+        Args:
+          name: The secret's name.
+        """
+        await self._client.request(
+            "DELETE",
+            f"/function-secrets/{path_param(name)}",
+            query=merge_params({}, extra_query),
+            idempotency_key=idempotency_key,
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+        return None
+
+
 class AsyncFunctionsVersionsResource(AsyncResource):
     """A function's versions, and rolling back to one."""
 
@@ -9819,6 +9900,7 @@ class AsyncFunctionsResource(AsyncFunctionsHelpers):
     """Serverless functions: code on its own URL, on a schedule, or invoked here."""
 
     async_invocations: AsyncFunctionsAsyncInvocationsResource
+    secrets: AsyncFunctionsSecretsResource
     versions: AsyncFunctionsVersionsResource
     keys: AsyncFunctionsKeysResource
     invocations: AsyncFunctionsInvocationsResource
@@ -9827,6 +9909,7 @@ class AsyncFunctionsResource(AsyncFunctionsHelpers):
     def __init__(self, client: AsyncAPIClient) -> None:
         super().__init__(client)
         self.async_invocations = AsyncFunctionsAsyncInvocationsResource(client)
+        self.secrets = AsyncFunctionsSecretsResource(client)
         self.versions = AsyncFunctionsVersionsResource(client)
         self.keys = AsyncFunctionsKeysResource(client)
         self.invocations = AsyncFunctionsInvocationsResource(client)
@@ -9989,11 +10072,12 @@ class AsyncFunctionsResource(AsyncFunctionsHelpers):
         runtime: Literal[
             "nodejs22", "nodejs24", "python3.12", "python3.13", "python3.14", "bun1.3", "go1.25", "ruby3.3", "php8.4"
         ],
-        source: DeployFunctionRequestSource,
         handler: Union[str, NotGiven] = NOT_GIVEN,
         memory_mib: Union[int, NotGiven] = NOT_GIVEN,
         timeout_seconds: Union[int, NotGiven] = NOT_GIVEN,
-        environment: Union[List[FunctionEnvironmentVariable], NotGiven] = NOT_GIVEN,
+        environment: Union[List[FunctionEnvironmentVariableInput], NotGiven] = NOT_GIVEN,
+        reuse_code: Union[bool, NotGiven] = NOT_GIVEN,
+        source: Union[DeployFunctionRequestSource, NotGiven] = NOT_GIVEN,
         idempotency_key: Optional[str] = None,
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
@@ -10014,6 +10098,8 @@ class AsyncFunctionsResource(AsyncFunctionsHelpers):
           memory_mib: Memory per instance, in MiB.
           timeout_seconds: How long one request may run.
           environment: Environment variables, at most 4 KiB in all.
+          reuse_code: Deploy the serving version's code again with these settings, such as
+              new environment variables or memory, and leave out `source`.
           source: The single source file.
         """
         return cast(
@@ -10029,6 +10115,7 @@ class AsyncFunctionsResource(AsyncFunctionsHelpers):
                         "memory_mib": memory_mib,
                         "timeout_seconds": timeout_seconds,
                         "environment": environment,
+                        "reuse_code": reuse_code,
                         "source": source,
                     },
                     extra_body,
