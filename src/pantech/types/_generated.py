@@ -189,6 +189,7 @@ __all__ = [
     "FunctionAsyncInvocationList",
     "FunctionDeployment",
     "FunctionEnvironmentVariable",
+    "FunctionEnvironmentVariableInput",
     "FunctionInvocation",
     "FunctionInvocationList",
     "FunctionInvocationSummary",
@@ -203,6 +204,8 @@ __all__ = [
     "FunctionMetricsPoint",
     "FunctionSchedule",
     "FunctionScheduleList",
+    "FunctionSecret",
+    "FunctionSecretList",
     "FunctionVersion",
     "FunctionVersionList",
     "GeneratedSSHKey",
@@ -427,6 +430,8 @@ __all__ = [
     "ServerCopyTemplate",
     "SetDatabaseSecurityGroupsRequest",
     "SetDomainNameServersRequest",
+    "SetFunctionSecretsRequest",
+    "SetFunctionSecretsRequestSecretsItem",
     "SetRegistryNamespaceRequest",
     "SignBucketMultipartPartBody",
     "SignBucketMultipartPartResponse",
@@ -1166,8 +1171,11 @@ class Function(TypedDict):
     name: str
     # The zone it runs in.
     zone_id: str
-    # Where it answers: `https://<random>.fn.pantechdynamics.com`.
+    # Where it answers: the readable `https://<name>-<project code>.fn.pantechdynamics.com`,
+    # where the project code is the same for every function of the organization in the zone.
     url: str
+    # Its random address, `https://<random>.fn.pantechdynamics.com`, which always answers too.
+    default_url: str
     # `key`: callers send one of its keys.
     auth: Literal["key", "public"]
     # The most requests it serves at once.
@@ -1233,12 +1241,10 @@ class _DeployFunctionRequestRequired(TypedDict):
     runtime: Literal[
         "nodejs22", "nodejs24", "python3.12", "python3.13", "python3.14", "bun1.3", "go1.25", "ruby3.3", "php8.4"
     ]
-    # The single source file.
-    source: DeployFunctionRequestSource
 
 
 class DeployFunctionRequest(_DeployFunctionRequestRequired, total=False):
-    """A deploy of one inline file."""
+    """A deploy of one inline file, or of new settings for the serving code (`reuse_code`)."""
 
     # What to call: `file.export` for Node.js, Bun, Ruby and PHP (default `index.handler`, Ruby
     # `handler.handler`), `module.function` for Python (default `main.handler`), or `main.Name`
@@ -1249,7 +1255,12 @@ class DeployFunctionRequest(_DeployFunctionRequestRequired, total=False):
     # How long one request may run.
     timeout_seconds: int
     # Environment variables, at most 4 KiB in all.
-    environment: List[FunctionEnvironmentVariable]
+    environment: List[FunctionEnvironmentVariableInput]
+    # Deploy the serving version's code again with these settings, such as new environment
+    # variables or memory, and leave out `source`.
+    reuse_code: bool
+    # The single source file.
+    source: DeployFunctionRequestSource
 
 
 class _DeployFunctionSettingsRequired(TypedDict):
@@ -1269,7 +1280,7 @@ class DeployFunctionSettings(_DeployFunctionSettingsRequired, total=False):
     # How long one request may run.
     timeout_seconds: int
     # Environment variables, at most 4 KiB in all.
-    environment: List[FunctionEnvironmentVariable]
+    environment: List[FunctionEnvironmentVariableInput]
 
 
 class FunctionDeployment(TypedDict):
@@ -1290,6 +1301,23 @@ class FunctionEnvironmentVariable(TypedDict):
     value: str
     # Stored encrypted and never returned.
     secret: bool
+
+
+class _FunctionEnvironmentVariableInputRequired(TypedDict):
+    # Letters, digits and underscores, not starting with a digit or `PANTECH_`.
+    name: str
+    # The value. Empty for a kept secret.
+    value: str
+
+
+class FunctionEnvironmentVariableInput(_FunctionEnvironmentVariableInputRequired, total=False):
+    """An environment variable sent with a deploy."""
+
+    # Stored encrypted and never returned.
+    secret: bool
+    # Keep this secret's value from the serving version instead of sending it again: send
+    # `secret` true and an empty `value`.
+    keep: bool
 
 
 class _BucketRequired(TypedDict):
@@ -1479,6 +1507,28 @@ class CreateObjectStorageKeyRequest(_CreateObjectStorageKeyRequestRequired, tota
 
 class FunctionKeyList(TypedDict):
     data: List[FunctionKey]
+
+
+class FunctionSecret(TypedDict):
+    """A function secret: never its value."""
+
+    name: str
+    # The value's SHA-256, in hex.
+    digest: str
+    updated_at: str
+
+
+class FunctionSecretList(TypedDict):
+    data: List[FunctionSecret]
+
+
+class SetFunctionSecretsRequestSecretsItem(TypedDict):
+    name: str
+    value: str
+
+
+class SetFunctionSecretsRequest(TypedDict):
+    secrets: List[SetFunctionSecretsRequestSecretsItem]
 
 
 class FunctionAsyncInvocation(TypedDict):

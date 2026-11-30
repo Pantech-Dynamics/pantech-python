@@ -492,6 +492,9 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
         "/functions/{function_id}/async-invocations/{invocation_id}",
         "functions.async_invocations.get",
     ),
+    "listFunctionSecrets": ("GET", "/function-secrets", "functions.secrets.list"),
+    "setFunctionSecrets": ("PUT", "/function-secrets", "functions.secrets.set"),
+    "deleteFunctionSecret": ("DELETE", "/function-secrets/{name}", "functions.secrets.delete"),
     "listFunctionVersions": ("GET", "/functions/{function_id}/versions", "functions.versions.list"),
     "activateFunctionVersion": (
         "POST",

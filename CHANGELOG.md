@@ -6,6 +6,15 @@ All notable changes to the `pantech` package. The newest version heading
 
 ## Unreleased
 
+## 0.11.0 (2026-11-30)
+
+- Function secrets: `client.functions.secrets.list()`, `set(secrets=[{"name": ..., "value": ...}])` and
+  `delete(name)` for `/function-secrets`. Every function of the organization gets them as environment variables,
+  without a deploy; values are never returned.
+- `client.functions.deploy(..., reuse_code=True)` without `source`: a new version on the serving code with new
+  settings. An environment entry with `"keep": True` (and `"secret": True`, empty `"value"`) keeps a secret.
+- Functions carry `default_url`; `url` is now the readable `https://<name>-<project code>.fn.pantechdynamics.com`.
+
 ## 0.10.0 (2026-11-29)
 
 - Serverless functions, async invoke: `client.functions.async_invocations.create(function_id, event,

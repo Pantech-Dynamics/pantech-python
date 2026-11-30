@@ -149,3 +149,36 @@ def test_invoke_async_sends_event_options_and_idempotency_key() -> None:
     assert calls[1].url.path == "/public/v1/functions/fn_1/async-invocations/fna_1"
     page = client.functions.async_invocations.list("fn_1", status="failed")
     assert len(page["data"]) == 1 and calls[2].url.params["status"] == "failed"
+
+
+def test_settings_only_deploy_and_function_secrets() -> None:
+    calls: List[httpx.Request] = []
+    secrets = {"data": [{"name": "STRIPE_KEY", "digest": "ab", "updated_at": "2026-11-30T09:00:00Z"}]}
+    client = _client(
+        [
+            httpx.Response(202, json=DEPLOYMENT),
+            httpx.Response(200, json=secrets),
+            httpx.Response(200, json=secrets),
+            httpx.Response(204),
+        ],
+        calls,
+    )
+    client.functions.deploy(
+        "fn_1",
+        runtime="nodejs22",
+        reuse_code=True,
+        environment=[{"name": "TOKEN", "value": "", "secret": True, "keep": True}],
+    )
+    assert json.loads(calls[0].content) == {
+        "runtime": "nodejs22",
+        "reuse_code": True,
+        "environment": [{"name": "TOKEN", "value": "", "secret": True, "keep": True}],
+    }
+    assert client.functions.secrets.list()["data"][0]["name"] == "STRIPE_KEY"
+    client.functions.secrets.set(secrets=[{"name": "STRIPE_KEY", "value": "sk_live"}])
+    sent = calls[2]
+    assert sent.method == "PUT" and sent.url.path == "/public/v1/function-secrets"
+    assert json.loads(sent.content) == {"secrets": [{"name": "STRIPE_KEY", "value": "sk_live"}]}
+    assert sent.headers.get("idempotency-key")
+    client.functions.secrets.delete("STRIPE_KEY")
+    assert calls[3].method == "DELETE" and calls[3].url.path == "/public/v1/function-secrets/STRIPE_KEY"
