@@ -5577,9 +5577,7 @@ class DomainAuthCodePending(TypedDict):
     status: Literal["pending"]
 
 
-class IamAction(TypedDict):
-    """One action of the closed catalogue."""
-
+class _IamActionRequired(TypedDict):
     # `<service>:<verb>`.
     action: str
     service: str
@@ -5588,6 +5586,13 @@ class IamAction(TypedDict):
     resource_types: List[str]
     # The action only reads.
     read: bool
+
+
+class IamAction(_IamActionRequired, total=False):
+    """One action of the closed catalogue."""
+
+    # Only owners and admins may hold the action (`members:ReadSignIns`).
+    managers_only: bool
 
 
 class IamActionList(TypedDict):
