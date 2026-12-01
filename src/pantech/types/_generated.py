@@ -4872,8 +4872,9 @@ class MigrationSummary(TypedDict):
 class MigrationRiskReason(TypedDict):
     """One thing about the scanned resources that asked for a review, in neutral words."""
 
-    # `gpu_instances`, `identical_large_fleet`, `high_total_vcpu`, `new_source_account` or
-    # `new_organization`.
+    # `gpu_instances`, `identical_large_fleet`, `high_total_vcpu`, `sustained_cpu_low_disk`,
+    # `high_outbound_traffic`, `crypto_mining_findings`, `compromise_findings`,
+    # `new_source_account` or `new_organization`.
     code: str
     # Safe to show as is.
     message: str
