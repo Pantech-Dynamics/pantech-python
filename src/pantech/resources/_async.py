@@ -14,8 +14,10 @@ from .._resource import (
     AsyncDNSRecordWaiter,
     AsyncDNSZoneWaiter,
     AsyncDomainOrderWaiter,
+    AsyncFocusExportHelpers,
     AsyncFunctionsHelpers,
     AsyncInstanceOrderWaiter,
+    AsyncMigrationProposalWaiter,
     AsyncOperationsWaiter,
     AsyncResource,
     hide_secret,
@@ -97,6 +99,7 @@ from ..types._generated import (
     ExposeKubernetesServiceResponse,
     FirewallRule,
     FirewallRuleList,
+    FocusExport,
     Function,
     FunctionAsyncInvocation,
     FunctionAsyncInvocationList,
@@ -142,6 +145,7 @@ from ..types._generated import (
     Image,
     ImageList,
     Instance,
+    InstanceAccess,
     InstanceList,
     InstanceOrder,
     InstanceOrderList,
@@ -174,6 +178,8 @@ from ..types._generated import (
     Migration,
     MigrationInvites,
     MigrationList,
+    MigrationProposal,
+    MigrationProposalList,
     MigrationTerraform,
     MonthlyQuote,
     Network,
@@ -422,14 +428,48 @@ class AsyncBillingReceiptsResource(AsyncResource):
         )
 
 
+class AsyncBillingFocusResource(AsyncFocusExportHelpers):
+    """Billed charges as FinOps FOCUS 1.2 rows, for any FOCUS-aware cost tool."""
+
+    async def get(
+        self,
+        *,
+        month: str,
+        format: Union[Literal["json", "csv"], NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> FocusExport:
+        """Export billed costs as FOCUS.
+
+        ``GET /billing/focus``
+
+        Args:
+          month: The calendar month, `YYYY-MM`, in UTC.
+          format: `csv` (the default) or `json`.
+        """
+        return cast(
+            "FocusExport",
+            await self._client.request(
+                "GET",
+                "/billing/focus",
+                query=merge_params({"month": month, "format": format}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
 class AsyncBillingResource(AsyncResource):
     """Your credit, credit purchases and receipts."""
 
     receipts: AsyncBillingReceiptsResource
+    focus: AsyncBillingFocusResource
 
     def __init__(self, client: AsyncAPIClient) -> None:
         super().__init__(client)
         self.receipts = AsyncBillingReceiptsResource(client)
+        self.focus = AsyncBillingFocusResource(client)
 
     async def get_credit(
         self,
@@ -1895,6 +1935,32 @@ class AsyncInstancesResource(AsyncInstanceOrderWaiter):
             await self._client.request(
                 "GET",
                 f"/instances/{path_param(instance_id)}/usage",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def get_access(
+        self,
+        instance_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> InstanceAccess:
+        """Get instance access sources.
+
+        ``GET /instances/{instance_id}/access``
+
+        Args:
+          instance_id: The resource's id.
+        """
+        return cast(
+            "InstanceAccess",
+            await self._client.request(
+                "GET",
+                f"/instances/{path_param(instance_id)}/access",
                 query=merge_params({}, extra_query),
                 extra_headers=extra_headers,
                 timeout=timeout,
@@ -6795,8 +6861,135 @@ class AsyncMigrateScansResource(AsyncCloudScanWaiter):
         )
 
 
+class AsyncMigrateMigrationsProposalsResource(AsyncMigrationProposalWaiter):
+    """AI migration proposals: which items to move, onto which plan, in which wave."""
+
+    async def create(
+        self,
+        migration_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> MigrationProposal:
+        """Ask for an AI migration proposal.
+
+        ``POST /migrations/{migration_id}/proposals``
+        """
+        return cast(
+            "MigrationProposal",
+            await self._client.request(
+                "POST",
+                f"/migrations/{path_param(migration_id)}/proposals",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def list(
+        self,
+        migration_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> MigrationProposalList:
+        """List a migration's proposals.
+
+        ``GET /migrations/{migration_id}/proposals``
+        """
+        return cast(
+            "MigrationProposalList",
+            await self._client.request(
+                "GET",
+                f"/migrations/{path_param(migration_id)}/proposals",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_all(
+        self,
+        migration_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AsyncIterator[MigrationProposal]:
+        """List a migration's proposals, following ``next_cursor`` through every page.
+
+        ``GET /migrations/{migration_id}/proposals``
+        """
+        return self._client._paginate(
+            f"/migrations/{path_param(migration_id)}/proposals",
+            query=merge_params({}, extra_query),
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+
+    async def get(
+        self,
+        migration_id: str,
+        proposal_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> MigrationProposal:
+        """Get a migration proposal.
+
+        ``GET /migrations/{migration_id}/proposals/{proposal_id}``
+        """
+        return cast(
+            "MigrationProposal",
+            await self._client.request(
+                "GET",
+                f"/migrations/{path_param(migration_id)}/proposals/{path_param(proposal_id)}",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def apply(
+        self,
+        migration_id: str,
+        proposal_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> MigrationProposal:
+        """Apply a migration proposal.
+
+        ``POST /migrations/{migration_id}/proposals/{proposal_id}/apply``
+        """
+        return cast(
+            "MigrationProposal",
+            await self._client.request(
+                "POST",
+                f"/migrations/{path_param(migration_id)}/proposals/{path_param(proposal_id)}/apply",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
 class AsyncMigrateMigrationsResource(AsyncResource):
     """Plans to move what a scan found to Pantech, with a price comparison and a Terraform export."""
+
+    proposals: AsyncMigrateMigrationsProposalsResource
+
+    def __init__(self, client: AsyncAPIClient) -> None:
+        super().__init__(client)
+        self.proposals = AsyncMigrateMigrationsProposalsResource(client)
 
     async def list(
         self,

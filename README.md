@@ -95,6 +95,8 @@ client.kubernetes.node_pools.scale("k8s_...", "k8spool_...", workers=3)
 client.catalog.list_plans(placement="vpc")
 client.buckets.objects.upload("bkt_...", key="hello.txt", body=b"hello", content_type="text/plain")
 client.billing.receipts.get_pdf("rcpt_...")  # bytes
+client.billing.focus.get(month="2026-11")  # FOCUS 1.2 rows; .csv("2026-11") for the CSV file
+client.instances.get_access("vm_...")  # SSH and RDP sources of the last seven days
 ```
 
 Arguments are keyword-only, except the ids in the path. Optional arguments you leave out are not
@@ -128,6 +130,35 @@ client.instances.dynamic_ip.rotate("vm_...")
 
 # Turn off Dynamic IP and end its surcharge:
 client.instances.dynamic_ip.disable("vm_...")
+```
+
+### SSH and RDP access
+
+`client.instances.get_access(instance_id)` says who connected to an instance's SSH (22) and RDP
+(3389) ports over the last seven days: one row per source address and port, the most frequent
+first, with a count, when it was first and last seen, and its country and network once location
+data is available. It is recorded from connection metadata on the host: addresses, ports and
+counts, never what a connection carried.
+
+```python
+access = client.instances.get_access("vm_...")
+if access["available"]:
+    for src in access["sources"]:
+        print(src["service"], src["ip"], src["count"], src["last_seen"])
+```
+
+### FOCUS cost export
+
+`client.billing.focus.get(month=...)` returns a calendar month's billed charges as
+[FinOps FOCUS 1.2](https://focus.finops.org) rows, and `client.billing.focus.csv(month)` the same
+month as the CSV file any FOCUS-aware cost tool loads. Amounts are exactly what was billed, in
+your billing currency, as decimal strings in the major unit (`"12.50"`).
+
+```python
+export = client.billing.focus.get(month="2026-11")
+for row in export["rows"]:
+    print(row.get("ChargeCategory"), row.get("BilledCost"), row.get("BillingCurrency"))
+Path("pantech-focus-2026-11.csv").write_text(client.billing.focus.csv("2026-11"))
 ```
 
 ### Object storage
@@ -206,6 +237,35 @@ for f in client.migrate.migrations.export_terraform(plan["id"])["files"]:
 `client.migrate.migrations.update_item(plan_id, key=..., excluded=True)` leaves an item out, or
 changes its plan, size, address range or role, before you export. See
 `examples/migrate_from_aws.py`.
+
+A scan also reads each server's CPU, network and disk use from the source cloud's own monitoring
+(`inventory["instances"][i]["usage"]`, `None` where the source did not report it) and, on AWS, the
+account's crypto-mining, backdoor and trojan findings (`security_findings`). A plan's
+`estimate["source_list_monthly_minor"]` prices the planned servers at their provider's public list
+price, useful where the source's own bill cannot be read.
+
+Pantech reviews every plan's scanned resources automatically. A plan whose `risk_level` is
+`review` or `high` has `review_status` `pending` until Pantech has looked at it (`risk_reasons` say
+why, in words safe to show); until then every move raises `ConflictError` with code
+`MIGRATION_REVIEW_REQUIRED`, and `MIGRATION_REVIEW_REJECTED` if it was not approved. The plan's
+creator is emailed the decision.
+
+Pantech's AI planner proposes, item by item, which servers, databases and volumes to move, onto
+which Pantech plan, in which wave, and which to leave behind, with a safety summary, risks,
+questions to answer and the monthly saving. It reads only sizes, instance types, regions and
+prices, and changes nothing until you apply the proposal:
+
+```python
+started = client.migrate.migrations.proposals.create(plan["id"])
+proposal = client.migrate.migrations.proposals.wait(plan["id"], started["id"])  # usually under 90 s
+if proposal["status"] == "proposed":
+    client.migrate.migrations.proposals.apply(plan["id"], proposal["id"])  # sets plans, excludes the rest
+elif proposal["status"] == "held":
+    ...  # the plan needs Pantech's review first
+```
+
+A failed proposal raises `MigrationProposalFailedError` from `wait`. `MIGRATE_PLANNER_UNAVAILABLE`
+(503) means the planner is not offered on this deployment: plan by hand with `update_item`.
 
 Other clouds connect the same way. For Google Cloud, Azure and Huawei Cloud, run the script in
 `conn["setup"]["template"]` and send what it prints with `update`; for an agent provider, enroll
@@ -482,8 +542,8 @@ except pantech.APIError as err:
 `NotFoundError` (404), `ConflictError` (409), `PreconditionFailedError` (412), `ValidationError`
 (422), `RateLimitError` (429), `InternalServerError` (5xx). No answer at all is
 `APIConnectionError` (or `APITimeoutError`). Waiting raises `OperationFailedError`,
-`OrderFailedError`, `CloudFailedError`, `DNSFailedError`, `CertificateFailedError` or
-`WaitTimeoutError`. All of them
+`OrderFailedError`, `CloudFailedError`, `DNSFailedError`, `CertificateFailedError`,
+`MigrationProposalFailedError` or `WaitTimeoutError`. All of them
 are `PantechError`.
 
 DNS and domain codes are typed: `pantech.DNSErrorCode` and `pantech.DomainErrorCode` are `Literal`s
@@ -494,7 +554,10 @@ container registry (`REGISTRY_NAMESPACE_NOT_SET`, `TAG_IMMUTABLE`, `REPOSITORY_L
 `pantech.IamErrorCode` / `pantech.IAM_ERROR_CODES` for access policies (`ACCESS_DENIED`,
 `INVALID_POLICY`, `IAM_ADMIN_TARGET`…), and `pantech.CertificateErrorCode` /
 `pantech.CERTIFICATE_ERROR_CODES` for certificates (`CERTIFICATE_IN_USE`,
-`CERTIFICATE_NOT_EXPORTABLE`…).
+`CERTIFICATE_NOT_EXPORTABLE`…), `pantech.MigrateErrorCode` / `pantech.MIGRATE_ERROR_CODES` for
+Migrate's review gate and AI proposals (`MIGRATION_REVIEW_REQUIRED`, `MIGRATION_REVIEW_REJECTED`,
+`MIGRATE_PLANNER_UNAVAILABLE`, `MIGRATION_PROPOSAL_HELD`…), and `pantech.BillingErrorCode` /
+`pantech.BILLING_ERROR_CODES` for the FOCUS export (`INVALID_MONTH`…).
 
 ## Webhooks
 

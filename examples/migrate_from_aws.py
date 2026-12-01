@@ -1,11 +1,13 @@
 """Connect an AWS account, scan it, plan the move to Pantech, and write the plan as Terraform.
 
     export PANTECH_API_KEY=PAN_...
-    python examples/migrate_from_aws.py --name "Production AWS" [--region af-abj] [--out pantech-migration]
+    python examples/migrate_from_aws.py --name "Production AWS" [--region af-abj] [--out pantech-migration] [--propose]
 
 It prints a link that creates a read-only role in your AWS account. Create the stack, then paste
 its RoleArn output when asked, or pass it up front with --role-arn or PANTECH_ROLE_ARN. No AWS
-access keys are ever sent. Planning creates nothing on Pantech.
+access keys are ever sent. Planning creates nothing on Pantech. With --propose it also asks
+Pantech's AI planner which servers to move, onto which plan and in which wave, and prints the
+proposal without applying it.
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ def main() -> int:
         help="the stack's RoleArn output (default: $PANTECH_ROLE_ARN, else asked for)",
     )
     parser.add_argument("--out", default="pantech-migration", help="directory to write the Terraform files to")
+    parser.add_argument("--propose", action="store_true", help="ask the AI planner for a proposal and print it")
     args = parser.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -110,6 +113,41 @@ def main() -> int:
                         f"AWS: {money(estimate['source_monthly_minor'], estimate['source_currency'])} a month, "
                         f"the whole bill averaged over {estimate['source_months']} months"
                     )
+                if estimate["source_list_priced"]:
+                    print(
+                        f"AWS list price of the planned servers: "
+                        f"{money(estimate['source_list_monthly_minor'], 'USD')} a month "
+                        f"({estimate['source_list_servers']} servers)"
+                    )
+                elif estimate["source_list_unpriced"]:
+                    print(f"  {estimate['source_list_unpriced']} planned servers have no public list price")
+
+            # Plans with a risk level of review or high wait for a short review by
+            # Pantech before any move starts; the plan's creator is emailed.
+            if plan["review_status"] == "pending":
+                print("\nPantech is reviewing this plan before moves can start:")
+                for reason in plan["risk_reasons"]:
+                    print(f"  {reason['message']}")
+
+            # Optionally ask the AI planner. It only proposes; proposals.apply writes
+            # its choices to the plan.
+            if args.propose:
+                started = client.migrate.migrations.proposals.create(plan["id"])
+                proposal = client.migrate.migrations.proposals.wait(plan["id"], started["id"])
+                if proposal["status"] == "held":
+                    print("\nThe proposal is held until Pantech has reviewed the plan.")
+                proposed = proposal["proposal"]
+                if proposed:
+                    saving = money(proposed["total_monthly_saving_minor"], proposed["currency"])
+                    print(f"\nProposal {proposal['id']} ({proposal['status']}): saves {saving} a month")
+                    print(proposed["safety_summary"])
+                    for it in proposed["items"]:
+                        if it["action"] == "move":
+                            print(f"  wave {it['wave']}: move {it['item_key']} onto {it['pantech_plan_slug']}")
+                        else:
+                            print(f"  leave {it['item_key']} behind")
+                    for question in proposed["customer_questions"]:
+                        print(f"  question: {question}")
 
             # 8. Export Terraform.
             terraform = client.migrate.migrations.export_terraform(plan["id"])
@@ -120,6 +158,9 @@ def main() -> int:
         except pantech.CloudFailedError as err:
             # err.message says what to do; branch on err.code.
             print(f"The {err.kind} failed: {err.message} ({err.code})", file=sys.stderr)
+            return 1
+        except pantech.MigrationProposalFailedError as err:
+            print(f"The proposal failed ({err.code}); plan by hand or ask again.", file=sys.stderr)
             return 1
         except pantech.ValidationError as err:
             for field in err.errors:

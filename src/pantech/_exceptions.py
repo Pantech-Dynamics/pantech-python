@@ -33,6 +33,7 @@ __all__ = [
     "CloudFailedError",
     "DNSFailedError",
     "CertificateFailedError",
+    "MigrationProposalFailedError",
     "WebhookVerificationError",
     "FieldError",
     "DNSErrorCode",
@@ -40,11 +41,15 @@ __all__ = [
     "RegistryErrorCode",
     "IamErrorCode",
     "CertificateErrorCode",
+    "MigrateErrorCode",
+    "BillingErrorCode",
     "DNS_ERROR_CODES",
     "DOMAIN_ERROR_CODES",
     "REGISTRY_ERROR_CODES",
     "IAM_ERROR_CODES",
     "CERTIFICATE_ERROR_CODES",
+    "MIGRATE_ERROR_CODES",
+    "BILLING_ERROR_CODES",
 ]
 
 # The problem ``code``s Pantech DNS answers with, besides the platform's usual
@@ -141,11 +146,37 @@ CertificateErrorCode = Literal[
     "CONFLICT",
 ]
 
+# The problem ``code``s of Migrate's review gate and AI migration proposals.
+# MIGRATION_REVIEW_REQUIRED (Pantech is reviewing the plan; its creator is
+# emailed when it is approved) and MIGRATION_REVIEW_REJECTED answer every move
+# from a plan held for review.
+MigrateErrorCode = Literal[
+    "MIGRATE_UNAVAILABLE",
+    "MIGRATE_PLANNER_UNAVAILABLE",
+    "MIGRATION_NOT_FOUND",
+    "MIGRATION_REVIEW_REQUIRED",
+    "MIGRATION_REVIEW_REJECTED",
+    "MIGRATION_PROPOSAL_NOT_FOUND",
+    "MIGRATION_PROPOSAL_RUNNING",
+    "MIGRATION_PROPOSAL_HELD",
+    "MIGRATION_PROPOSAL_NOT_APPLICABLE",
+    "MIGRATION_PROPOSAL_STALE",
+]
+
+# The problem ``code``s of the FOCUS billing export.
+BillingErrorCode = Literal[
+    "INVALID_MONTH",
+    "INVALID_FORMAT",
+    "BILLING_UNAVAILABLE",
+]
+
 DNS_ERROR_CODES: FrozenSet[str] = frozenset(get_args(DNSErrorCode))
 DOMAIN_ERROR_CODES: FrozenSet[str] = frozenset(get_args(DomainErrorCode))
 REGISTRY_ERROR_CODES: FrozenSet[str] = frozenset(get_args(RegistryErrorCode))
 IAM_ERROR_CODES: FrozenSet[str] = frozenset(get_args(IamErrorCode))
 CERTIFICATE_ERROR_CODES: FrozenSet[str] = frozenset(get_args(CertificateErrorCode))
+MIGRATE_ERROR_CODES: FrozenSet[str] = frozenset(get_args(MigrateErrorCode))
+BILLING_ERROR_CODES: FrozenSet[str] = frozenset(get_args(BillingErrorCode))
 
 
 class FieldError(TypedDict):
@@ -420,6 +451,23 @@ class CertificateFailedError(PantechError):
         first = names[0] if names else ""
         msg = f"Certificate {certificate.get('id', '')} ({first}) {status or 'failed'}"
         if self.code and self.code != status:
+            msg += f": {self.code}"
+        super().__init__(msg)
+
+
+class MigrationProposalFailedError(PantechError):
+    """An AI migration proposal the SDK waited for ended ``failed``.
+
+    ``code`` is its ``failure_code``: ``round_limit``, ``time_limit``,
+    ``model_unavailable``, ``invalid_proposal`` or ``interrupted``. Ask for a
+    new proposal, or plan by hand.
+    """
+
+    def __init__(self, proposal: Mapping[str, Any]) -> None:
+        self.proposal = proposal
+        self.code: str = str(proposal.get("failure_code") or "")
+        msg = f"Migration proposal {proposal.get('id', '')} failed"
+        if self.code:
             msg += f": {self.code}"
         super().__init__(msg)
 

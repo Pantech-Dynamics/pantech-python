@@ -47,6 +47,7 @@ __all__ = [
     "CloudGCPFederation",
     "CloudHuaweiFederation",
     "CloudHuaweiFederationProjectsItem",
+    "CloudInstanceUsage",
     "CloudInventory",
     "CloudInventoryBucketsItem",
     "CloudInventoryDatabasesItem",
@@ -67,6 +68,8 @@ __all__ = [
     "CloudScan",
     "CloudScanCounts",
     "CloudScanList",
+    "CloudSecurityFindings",
+    "CloudSecurityFindingsFindingsItem",
     "CompleteBucketMultipartUploadBody",
     "CompleteBucketMultipartUploadBodyPartsItem",
     "CompleteBucketMultipartUploadResponse",
@@ -184,6 +187,7 @@ __all__ = [
     "FirewallRule",
     "FirewallRuleFields",
     "FirewallRuleList",
+    "FocusExport",
     "Function",
     "FunctionAsyncInvocation",
     "FunctionAsyncInvocationList",
@@ -251,6 +255,8 @@ __all__ = [
     "ImportCertificateRequest",
     "ImportDNSZoneRequest",
     "Instance",
+    "InstanceAccess",
+    "InstanceAccessSourcesItem",
     "InstanceList",
     "InstanceOrder",
     "InstanceOrderList",
@@ -312,6 +318,11 @@ __all__ = [
     "MigrationList",
     "MigrationListener",
     "MigrationNodePool",
+    "MigrationProposal",
+    "MigrationProposalItem",
+    "MigrationProposalList",
+    "MigrationProposalPlan",
+    "MigrationRiskReason",
     "MigrationRule",
     "MigrationSummary",
     "MigrationTerraform",
@@ -2861,6 +2872,38 @@ class Me(TypedDict):
     api_key: MeApiKey
 
 
+class InstanceAccessSourcesItem(TypedDict):
+    # The source address.
+    ip: str
+    # 22 or 3389.
+    port: int
+    # `ssh` for port 22, `rdp` for port 3389.
+    service: Literal["ssh", "rdp"]
+    # Connections the source opened in the window.
+    count: int
+    # Start of the first hour the source was seen in (RFC 3339).
+    first_seen: str
+    # Start of the latest hour the source was seen in (RFC 3339).
+    last_seen: str
+    # ISO 3166-1 alpha-2 country of the address; null until location data is available.
+    country: Optional[str]
+    # The network that announces the address; null until location data is available.
+    network: Optional[str]
+
+
+class InstanceAccess(TypedDict):
+    # How many days the sources cover: 7.
+    window_days: int
+    # False where access records are not collected for this instance's host.
+    available: bool
+    # Start of the window (RFC 3339); null when not available.
+    since: Optional[str]
+    # End of the window (RFC 3339); null when not available.
+    until: Optional[str]
+    # One row per source address and port, the most frequent first, at most 200.
+    sources: List[InstanceAccessSourcesItem]
+
+
 class _MetricsSeriesPointsItemRequired(TypedDict):
     bucket_start: str
     bucket_end: str
@@ -3646,6 +3689,19 @@ class Receipt(TypedDict):
     pdf_bytes: int
 
 
+class FocusExport(TypedDict):
+    """A month's billed charges as FinOps FOCUS 1.2 rows."""
+
+    # `YYYY-MM`.
+    month: str
+    # The FOCUS version the rows follow, `1.2`.
+    focus_version: str
+    # The FOCUS columns, in specification order.
+    columns: List[str]
+    # One object per row, keyed by FOCUS column; a column that does not apply is left out.
+    rows: List[Dict[str, str]]
+
+
 class ReceiptList(TypedDict):
     data: List[Receipt]
     # Pass as `cursor` for the next page; null on the last page.
@@ -4130,6 +4186,44 @@ class CloudCostMonth(TypedDict):
     amount_minor: int
 
 
+class CloudInstanceUsage(TypedDict):
+    """The server's CPU, network and disk use over the last `window_days`, read from the source cloud's own monitoring (CloudWatch, Azure Monitor, Cloud Monitoring, or the provider's metrics API through your agent)."""
+
+    # The window asked for (14; 1 for Linode, whose API keeps a day).
+    window_days: int
+    # Data points behind the figures.
+    samples: int
+    # Average CPU over the window, 0-100 of the whole server.
+    cpu_average_percent: Optional[float]
+    # 95th percentile of the CPU samples (hourly where the source allows), 0-100.
+    cpu_p95_percent: Optional[float]
+    # Bytes sent per day, averaged over the days with data.
+    network_out_bytes_per_day: Optional[int]
+    network_in_bytes_per_day: Optional[int]
+    disk_read_bytes_per_day: Optional[int]
+    disk_write_bytes_per_day: Optional[int]
+    # `cloudwatch`, `azure_monitor`, `gcp_monitoring`, or the agent provider's slug
+    # (`digitalocean`, `hetzner`, `linode`, `vultr`).
+    source: str
+
+
+class CloudSecurityFindingsFindingsItem(TypedDict):
+    type: str
+    # Findings of this type.
+    count: int
+    # Scanned servers they were reported on.
+    instances: int
+
+
+class CloudSecurityFindings(TypedDict):
+    """The source cloud's own security findings on the scanned servers (AWS GuardDuty): finding types and counts only."""
+
+    source: Literal["guardduty"]
+    # Crypto mining (`CryptoCurrency:*`), backdoor (`Backdoor:*`) and trojan (`Trojan:*`)
+    # finding types only.
+    findings: List[CloudSecurityFindingsFindingsItem]
+
+
 class CloudCost(TypedDict):
     """The source account's whole bill, every service."""
 
@@ -4156,10 +4250,13 @@ class CloudScan(TypedDict):
     regions: List[str]
     counts: CloudScanCounts
     cost: CloudCost
-    # Parts not read, e.g. `cost_unavailable` or `region_denied:eu-south-1`.
+    # Parts not read, e.g. `cost_unavailable`, `region_denied:eu-south-1` or
+    # `usage_unavailable:permission_denied` (usage reasons: `permission_denied`,
+    # `not_supported`, `provider_error`, `rate_limited`, `truncated`).
     warnings: List[str]
     # Kinds cut at 2,000 items.
     truncated: List[str]
+    security_findings: CloudSecurityFindings
     inventory: CloudInventory
 
 
@@ -4381,6 +4478,7 @@ class CloudInventoryInstancesItem(TypedDict):
     private_ip: Optional[str]
     key_name: Optional[str]
     launched_at: Optional[str]
+    usage: CloudInstanceUsage
 
 
 class CloudInventoryVolumesItem(TypedDict):
@@ -4542,6 +4640,63 @@ class MigrationInviteResult(TypedDict):
     invite_id: Optional[str]
 
 
+class MigrationProposal(TypedDict):
+    """An AI migration proposal (docs ADR 0207)."""
+
+    # `mpr_...`
+    id: str
+    migration_id: str
+    # `held`: the migration needs a review by Pantech before the proposal can be applied.
+    status: Literal["running", "proposed", "held", "failed", "applied"]
+    # Why a `failed` proposal stopped: `round_limit`, `time_limit`, `model_unavailable`,
+    # `invalid_proposal` or `interrupted`; null otherwise.
+    failure_code: Optional[str]
+    # The model that made the proposal.
+    model: str
+    # Pantech's safety verdict on the source estate when the proposal was made.
+    safety_level: Literal["safe", "review", "high", "unknown"]
+    rounds: int
+    input_tokens: int
+    output_tokens: int
+    proposal: MigrationProposalPlan
+    created_at: str
+    completed_at: Optional[str]
+    applied_at: Optional[str]
+
+
+class MigrationProposalPlan(TypedDict):
+    """The validated proposal; null while running or after a failure."""
+
+    items: List[MigrationProposalItem]
+    safety_summary: str
+    risks: List[str]
+    customer_questions: List[str]
+    # Sum of the items' savings, minor units of `currency`.
+    total_monthly_saving_minor: int
+    currency: Literal["USD"]
+
+
+class MigrationProposalItem(TypedDict):
+    # The migration item's key.
+    item_key: str
+    action: Literal["move", "leave_behind"]
+    # An active Pantech plan for a moved server or database; null otherwise.
+    pantech_plan_slug: Optional[str]
+    # Move order, 1 first; 0 for an item left behind.
+    wave: int
+    downtime_note: str
+    # List price at the source minus the Pantech plan's price (the whole list price for an item
+    # left behind), USD minor units a month; 0 when either price is unknown, negative when
+    # Pantech costs more.
+    monthly_saving_minor: int
+
+
+class MigrationProposalList(TypedDict):
+    data: List[MigrationProposal]
+    # Always null: this list is returned whole.
+    next_cursor: Optional[str]
+
+
 class MigrationInvites(TypedDict):
     results: List[MigrationInviteResult]
     migration: Migration
@@ -4693,6 +4848,17 @@ class MigrationEstimate(TypedDict):
     source_months: int
     # `whole_account`: the source figure is the whole cloud bill.
     source_scope: Literal["whole_account"]
+    # True when every planned server's source machine was priced at its provider's public on-
+    # demand list price.
+    source_list_priced: bool
+    # The planned servers' source machines at their provider's public on-demand list price, in
+    # USD cents over a 730-hour month.
+    source_list_monthly_minor: Optional[int]
+    # Planned servers considered for the list price.
+    source_list_servers: int
+    # Planned servers with no list price (an unsupported provider or an unknown machine type);
+    # they are never estimated.
+    source_list_unpriced: int
 
 
 class MigrationSummary(TypedDict):
@@ -4701,6 +4867,18 @@ class MigrationSummary(TypedDict):
     unsupported: int
     # Planned items per kind.
     by_kind: Dict[str, int]
+
+
+class MigrationRiskReason(TypedDict):
+    """One thing about the scanned resources that asked for a review, in neutral words."""
+
+    # `gpu_instances`, `identical_large_fleet`, `high_total_vcpu`, `new_source_account` or
+    # `new_organization`.
+    code: str
+    # Safe to show as is.
+    message: str
+    # The figure behind it: servers, vCPUs, or the account's age in days.
+    count: int
 
 
 class Migration(TypedDict):
@@ -4718,6 +4896,15 @@ class Migration(TypedDict):
     items: Optional[List[MigrationItem]]
     created_at: str
     updated_at: str
+    # What Pantech's automatic review of the scanned resources found.
+    risk_level: Optional[str]
+    # What asked for a review, heaviest first.
+    risk_reasons: List[MigrationRiskReason]
+    # `not_required` (moves start freely), `pending` (Pantech is reviewing the plan; moves
+    # answer `409 MIGRATION_REVIEW_REQUIRED` until it is approved, and the plan's creator is
+    # emailed the decision), `approved`, or `rejected` (moves answer `409
+    # MIGRATION_REVIEW_REJECTED`).
+    review_status: Literal["not_required", "pending", "approved", "rejected"]
 
 
 class MigrationList(TypedDict):
