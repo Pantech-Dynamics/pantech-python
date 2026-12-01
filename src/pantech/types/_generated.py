@@ -4641,7 +4641,7 @@ class MigrationInviteResult(TypedDict):
 
 
 class MigrationProposal(TypedDict):
-    """An AI migration proposal (docs ADR 0207)."""
+    """An AI migration proposal."""
 
     # `mpr_...`
     id: str
