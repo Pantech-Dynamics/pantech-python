@@ -10,6 +10,7 @@ from ._exceptions import (
     CertificateFailedError,
     CloudFailedError,
     DNSFailedError,
+    MigrationProposalFailedError,
     OperationFailedError,
     OrderFailedError,
     PaymentRequiredError,
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
         DomainOrder,
         FunctionDeployment,
         InstanceOrder,
+        MigrationProposal,
         Operation,
     )
 
@@ -54,6 +56,10 @@ __all__ = [
     "CertificateWaiter",
     "AsyncCertificateWaiter",
     "AsyncDomainOrderWaiter",
+    "MigrationProposalWaiter",
+    "AsyncMigrationProposalWaiter",
+    "FocusExportHelpers",
+    "AsyncFocusExportHelpers",
 ]
 
 OPERATION_DONE = frozenset({"succeeded", "failed"})
@@ -68,6 +74,7 @@ ZONE_READY = frozenset({"awaiting_delegation", "active"})
 ZONE_DONE = ZONE_READY | {"failed", "deleting", "deleted"}
 DOMAIN_ORDER_DONE = frozenset({"succeeded", "failed"})
 DOMAIN_ORDER_DONE_OR_UNPAID = DOMAIN_ORDER_DONE | {"awaiting_payment"}
+PROPOSAL_DONE = frozenset({"proposed", "held", "failed", "applied"})
 
 
 def path_param(value: str) -> str:
@@ -720,5 +727,94 @@ class AsyncFunctionsHelpers(AsyncResource):
                 f"/functions/{path_param(function_id)}/deploy",
                 content=body,
                 extra_headers={"Content-Type": content_type},
+            ),
+        )
+
+
+def _proposal_path(migration_id: str, proposal_id: str) -> str:
+    return f"/migrations/{path_param(migration_id)}/proposals/{path_param(proposal_id)}"
+
+
+class MigrationProposalWaiter(SyncResource):
+    def wait(
+        self, migration_id: str, proposal_id: str, *, timeout: Optional[float] = 300.0, poll_interval: float = 3.0
+    ) -> MigrationProposal:
+        """Polls ``GET /migrations/{migration_id}/proposals/{proposal_id}`` until it is no longer ``running``.
+
+        Returns it ``proposed`` (apply it with ``apply``), ``held`` (the
+        migration needs a review by Pantech first) or ``applied``; proposals
+        take at most about 90 seconds. Raises ``MigrationProposalFailedError``
+        when it failed, and ``WaitTimeoutError`` after *timeout* seconds
+        (``None`` waits forever).
+        """
+        path = _proposal_path(migration_id, proposal_id)
+        item = _wait_status_sync(self, "Migration proposal", path, proposal_id, PROPOSAL_DONE, timeout, poll_interval)
+        if item.get("status") == "failed":
+            raise MigrationProposalFailedError(item)
+        return cast("MigrationProposal", item)
+
+
+class AsyncMigrationProposalWaiter(AsyncResource):
+    async def wait(
+        self, migration_id: str, proposal_id: str, *, timeout: Optional[float] = 300.0, poll_interval: float = 3.0
+    ) -> MigrationProposal:
+        """Polls ``GET /migrations/{migration_id}/proposals/{proposal_id}`` until it is no longer ``running``.
+
+        Returns it ``proposed`` (apply it with ``apply``), ``held`` (the
+        migration needs a review by Pantech first) or ``applied``; proposals
+        take at most about 90 seconds. Raises ``MigrationProposalFailedError``
+        when it failed, and ``WaitTimeoutError`` after *timeout* seconds
+        (``None`` waits forever).
+        """
+        path = _proposal_path(migration_id, proposal_id)
+        item = await _wait_status_async(
+            self, "Migration proposal", path, proposal_id, PROPOSAL_DONE, timeout, poll_interval
+        )
+        if item.get("status") == "failed":
+            raise MigrationProposalFailedError(item)
+        return cast("MigrationProposal", item)
+
+
+_CSV_HEADERS = {"Accept": "text/csv"}
+
+
+class FocusExportHelpers(SyncResource):
+    def csv(self, month: str) -> str:
+        """The month's billed charges as FOCUS 1.2 CSV, ready to load into a cost tool.
+
+        ``GET /billing/focus?format=csv``. *month* is ``YYYY-MM`` in UTC, not
+        in the future. The header row is the FOCUS columns in specification
+        order, and a column that does not apply is an empty field. ``get``
+        returns the same rows parsed.
+        """
+        return cast(
+            str,
+            self._client.request(
+                "GET",
+                "/billing/focus",
+                query={"month": month, "format": "csv"},
+                extra_headers=_CSV_HEADERS,
+                parse_as="text",
+            ),
+        )
+
+
+class AsyncFocusExportHelpers(AsyncResource):
+    async def csv(self, month: str) -> str:
+        """The month's billed charges as FOCUS 1.2 CSV, ready to load into a cost tool.
+
+        ``GET /billing/focus?format=csv``. *month* is ``YYYY-MM`` in UTC, not
+        in the future. The header row is the FOCUS columns in specification
+        order, and a column that does not apply is an empty field. ``get``
+        returns the same rows parsed.
+        """
+        return cast(
+            str,
+            await self._client.request(
+                "GET",
+                "/billing/focus",
+                query={"month": month, "format": "csv"},
+                extra_headers=_CSV_HEADERS,
+                parse_as="text",
             ),
         )

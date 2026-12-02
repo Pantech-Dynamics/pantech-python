@@ -26,6 +26,7 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
     "listReceipts": ("GET", "/billing/receipts", "billing.receipts.list"),
     "getReceipt": ("GET", "/billing/receipts/{receipt_id}", "billing.receipts.get"),
     "getReceiptPdf": ("GET", "/billing/receipts/{receipt_id}/pdf", "billing.receipts.get_pdf"),
+    "getFocusExport": ("GET", "/billing/focus", "billing.focus.get"),
     # Usage
     "getUsage": ("GET", "/usage", "usage.get"),
     "getUsageByResource": ("GET", "/usage/by-resource", "usage.get_by_resource"),
@@ -74,6 +75,7 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
     ),
     "getInstanceMetrics": ("GET", "/instances/{instance_id}/metrics", "instances.get_metrics"),
     "getInstanceUsage": ("GET", "/instances/{instance_id}/usage", "instances.get_usage"),
+    "getInstanceAccess": ("GET", "/instances/{instance_id}/access", "instances.get_access"),
     "listInstanceVolumes": ("GET", "/instances/{instance_id}/volumes", "instances.list_volumes"),
     "listInstanceSnapshots": ("GET", "/instances/{instance_id}/snapshots", "instances.list_snapshots"),
     "createInstanceSnapshot": ("POST", "/instances/{instance_id}/snapshots", "instances.create_snapshot"),
@@ -373,6 +375,22 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
         "migrate.migrations.export_terraform",
     ),
     "sendMigrationInvites": ("POST", "/migrations/{migration_id}/invites", "migrate.migrations.send_invites"),
+    "createMigrationProposal": (
+        "POST",
+        "/migrations/{migration_id}/proposals",
+        "migrate.migrations.proposals.create",
+    ),
+    "listMigrationProposals": ("GET", "/migrations/{migration_id}/proposals", "migrate.migrations.proposals.list"),
+    "getMigrationProposal": (
+        "GET",
+        "/migrations/{migration_id}/proposals/{proposal_id}",
+        "migrate.migrations.proposals.get",
+    ),
+    "applyMigrationProposal": (
+        "POST",
+        "/migrations/{migration_id}/proposals/{proposal_id}/apply",
+        "migrate.migrations.proposals.apply",
+    ),
     "listCloudProviders": ("GET", "/cloud-providers", "migrate.providers.list"),
     "createCloudAgentEnrollment": (
         "POST",

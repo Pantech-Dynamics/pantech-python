@@ -42,12 +42,15 @@ BASES = {
     "domains": "DomainOrderWaiter",
     "certificates": "CertificateWaiter",
     "functions": "FunctionsHelpers",
+    "billing.focus": "FocusExportHelpers",
+    "migrate.migrations.proposals": "MigrationProposalWaiter",
 }
 
 FAMILY_DOCS = {
     "me": "The API key making the call.",
     "billing": "Your credit, credit purchases and receipts.",
     "billing.receipts": "Receipts for payments.",
+    "billing.focus": "Billed charges as FinOps FOCUS 1.2 rows, for any FOCUS-aware cost tool.",
     "usage": "What has been used, and what it cost.",
     "catalog": "What you can buy, and what it costs: regions, plans, images, disk offerings, versions, engines.",
     "instances": "Virtual machines (VPS): create, power, change, delete.",
@@ -88,6 +91,7 @@ FAMILY_DOCS = {
     ),
     "migrate.scans": "Reads of everything a connection can see.",
     "migrate.migrations": "Plans to move what a scan found to Pantech, with a price comparison and a Terraform export.",
+    "migrate.migrations.proposals": "AI migration proposals: which items to move, onto which plan, in which wave.",
     "migrate.copy_access": "A connection's opt-in copy access: the buckets Pantech may copy, through a separate role.",
     "migrate.bucket_imports": "Copies of a source bucket's objects into a Pantech bucket.",
     "migrate.server_copies": "Copies of a planned server's disks into a new Pantech instance.",
