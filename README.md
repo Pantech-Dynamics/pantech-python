@@ -134,6 +134,10 @@ client.instances.dynamic_ip.rotate("vm_...")
 client.instances.dynamic_ip.disable("vm_...")
 ```
 
+The image decides where an instance can have one: `dynamic_ip_zones` of `client.catalog.list_images()` lists the
+zones, and `agent_zones` those where it can have the Pantech agent (`agent_enabled` at creation). Some
+images take the agent but no dynamic IP.
+
 ### SSH and RDP access
 
 `client.instances.get_access(instance_id)` says who connected to an instance's SSH (22) and RDP

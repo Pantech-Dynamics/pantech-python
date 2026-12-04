@@ -13,6 +13,9 @@ All notable changes to the `pantech` package. The newest version heading
 - `client.instances.get_activity(instance_id)`: what uses an instance now: CPU, memory, disk, network and the busiest
   programs by name (`InstanceActivity`).
 - `examples/right_size.py` prints every running instance's cost and whether its plan fits.
+- Images carry `dynamic_ip_zones`, the zones where an instance from the image can have a dynamic IP, beside
+  `agent_zones`, those where it can have the Pantech agent. Rocky Linux 8 and openSUSE Leap 15.5 take the agent but no
+  dynamic IP.
 - Types follow the current public API spec.
 
 ## 0.12.0 (2026-12-01)
