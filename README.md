@@ -152,9 +152,9 @@ if access["available"]:
 ### Cost, size and activity
 
 `client.instances.get_sizing(instance_id)` says what an instance costs a month and so far this
-billing period (before VAT), how much of its plan it uses, and whether the plan is the right size. `suggestion` is a plan
-that fits better, or `None`; nothing changes until you act on it yourself. An instance measured for
-less than a day answers `not_enough_data`.
+billing period (before VAT), how much of its plan it uses, and whether the plan is the right size.
+`suggestion` is a plan that fits better, or `None`; nothing changes until you act on it yourself.
+`not_enough_data` means it cannot be judged yet, for example in its first day; `reason` says why.
 
 ```python
 sizing = client.instances.get_sizing("vm_...")
