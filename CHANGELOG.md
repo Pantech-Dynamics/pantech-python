@@ -14,8 +14,8 @@ All notable changes to the `pantech` package. The newest version heading
   programs by name (`InstanceActivity`).
 - `examples/right_size.py` prints every running instance's cost and whether its plan fits.
 - Images carry `dynamic_ip_zones`, the zones where an instance from the image can have a dynamic IP, beside
-  `agent_zones`, those where it can have the Pantech agent. Rocky Linux 8 and openSUSE Leap 15.5 take the agent but no
-  dynamic IP.
+  `agent_zones`, those where it can have the Pantech agent. Fewer images offer a dynamic IP: Ubuntu 24.04 and 26.04,
+  Debian 12, Rocky Linux 9 and, in some zones, Windows Server.
 - Types follow the current public API spec.
 
 ## 0.12.0 (2026-12-01)

@@ -2746,8 +2746,9 @@ class Image(_ImageRequired, total=False):
     # The zones where `agent_enabled` can be set when creating an instance from this image.
     agent_zones: List[str]
     # The zones where `address_rotation` can be set when creating an instance from this image:
-    # the same as `agent_zones`, and empty for an image the agent runs on that cannot route a
-    # dynamic IP (Rocky Linux 8 and openSUSE Leap 15.5).
+    # the same as `agent_zones`, and empty for an image the agent runs on that a dynamic IP is
+    # not offered on (Ubuntu 20.04 and 22.04, CentOS Stream 9 and 10, Rocky Linux 8 and openSUSE
+    # Leap 15.5).
     dynamic_ip_zones: List[str]
 
 
