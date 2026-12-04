@@ -265,6 +265,8 @@ __all__ = [
     "InstanceOrder",
     "InstanceOrderList",
     "InstanceSizing",
+    "InstanceSizingMonthToDate",
+    "InstanceSizingMonthlyPrice",
     "InstanceSizingSuggestion",
     "InstanceSizingUsage",
     "InstanceSpec",
@@ -2906,6 +2908,24 @@ class InstanceInsightPlan(TypedDict):
     name: str
 
 
+class InstanceSizingMonthlyPrice(TypedDict):
+    """What the instance costs for a full month (730 hours), before VAT; null when it cannot be priced."""
+
+    # Minor units: kobo for NGN, cents for USD.
+    amount_minor: int
+    # `NGN` or `USD`.
+    currency: str
+
+
+class InstanceSizingMonthToDate(TypedDict):
+    """What the instance has cost so far this billing period, before VAT; null when billing has no figure."""
+
+    # Minor units: kobo for NGN, cents for USD.
+    amount_minor: int
+    # `NGN` or `USD`.
+    currency: str
+
+
 class InstanceSizingUsage(TypedDict):
     # How many days of measurements the figures cover, at most 7; 0 when there are none.
     window_days: int
@@ -2922,6 +2942,8 @@ class InstanceSizingUsage(TypedDict):
 
 
 class InstanceSizingSuggestion(TypedDict):
+    """The plan to move to; null when there is none to suggest."""
+
     plan: InstanceInsightPlan
     monthly_price: InstanceInsightMoney
     monthly_difference: InstanceInsightMoney
@@ -2935,10 +2957,10 @@ class InstanceSizing(TypedDict):
     plan: InstanceInsightPlan
     # What the instance costs for a full month (730 hours), before VAT; null when it cannot be
     # priced.
-    monthly_price: Optional[InstanceInsightMoney]
+    monthly_price: Optional[InstanceSizingMonthlyPrice]
     # What the instance has cost so far this billing period, before VAT; null when billing has
     # no figure.
-    month_to_date: Optional[InstanceInsightMoney]
+    month_to_date: Optional[InstanceSizingMonthToDate]
     usage: InstanceSizingUsage
     # Whether the size fits what the instance does.
     verdict: Literal["right_size", "too_small", "too_big", "not_enough_data"]

@@ -79,6 +79,14 @@ def test_get_activity(make_client) -> None:  # type: ignore[no-untyped-def]
     assert activity["programs"][0]["name"] == "postgres"
 
 
+def test_get_activity_nothing_measured(make_client) -> None:  # type: ignore[no-untyped-def]
+    unknown = ["cpu_percent", "memory_percent", "disk_percent", "network_in_bps", "network_out_bps"]
+    body = {**ACTIVITY, **dict.fromkeys(unknown), "programs": []}
+    activity = make_client(Recorder(json_response(200, body))).instances.get_activity("vm_1")
+    assert [activity[name] for name in unknown] == [None] * 5
+    assert activity["programs"] == []
+
+
 @pytest.mark.parametrize(
     ("status", "code", "error"),
     [
