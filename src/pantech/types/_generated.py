@@ -257,9 +257,16 @@ __all__ = [
     "Instance",
     "InstanceAccess",
     "InstanceAccessSourcesItem",
+    "InstanceActivity",
+    "InstanceActivityProgramsItem",
+    "InstanceInsightMoney",
+    "InstanceInsightPlan",
     "InstanceList",
     "InstanceOrder",
     "InstanceOrderList",
+    "InstanceSizing",
+    "InstanceSizingSuggestion",
+    "InstanceSizingUsage",
     "InstanceSpec",
     "IssueVolumeKeyCredentialResponse",
     "Kubeconfig",
@@ -1691,6 +1698,10 @@ class FunctionInvocationSummary(TypedDict):
     outcome: Literal["ok", "error", "timeout", "crashed"]
     # The HTTP status the caller received.
     status: int
+    # What started the call: `url` a request to the function's URL; `api` a direct invoke
+    # through this API; `async` an async invocation's attempt, bucket events included;
+    # `schedule` a schedule's run.
+    trigger: Optional[str]
     # How many lines it printed.
     line_count: int
     # Bytes of output left out because the call printed more than 256 KiB; 0 when nothing was.
@@ -1713,6 +1724,10 @@ class FunctionInvocation(TypedDict):
     outcome: Literal["ok", "error", "timeout", "crashed"]
     # The HTTP status the caller received.
     status: int
+    # What started the call: `url` a request to the function's URL; `api` a direct invoke
+    # through this API; `async` an async invocation's attempt, bucket events included;
+    # `schedule` a schedule's run.
+    trigger: Optional[str]
     # How many lines it printed.
     line_count: int
     # Bytes of output left out because the call printed more than 256 KiB; 0 when nothing was.
@@ -1764,7 +1779,8 @@ class FunctionMetricsCounts(TypedDict):
     avg_duration_ms: Optional[float]
     # Median duration, in milliseconds.
     p50_ms: Optional[float]
-    # 95th-percentile duration, in milliseconds.
+    # 95th-percentile duration, in milliseconds: estimated from a duration histogram and the
+    # exact total, so it never exceeds what the slowest calls could have taken.
     p95_ms: Optional[float]
     # 99th-percentile duration, in milliseconds.
     p99_ms: Optional[float]
@@ -2722,8 +2738,12 @@ class Image(_ImageRequired, total=False):
     min_vcpu: int
     # The least memory, in MB, a plan needs for this image; 0 is no minimum.
     min_memory_mb: int
-    # Whether `agent_enabled` can be set when creating an instance from this image.
+    # Whether `agent_enabled` can be set when creating an instance from this image, in every
+    # zone it runs in.
     agent_supported: bool
+    # The zones where `agent_enabled`, and so `address_rotation`, can be set when creating an
+    # instance from this image.
+    agent_zones: List[str]
 
 
 class ImageList(TypedDict):
@@ -2870,6 +2890,94 @@ class Me(TypedDict):
     # The organization's project; every resource belongs to it.
     project_id: str
     api_key: MeApiKey
+
+
+class InstanceInsightMoney(TypedDict):
+    # Minor units: kobo for NGN, cents for USD.
+    amount_minor: int
+    # `NGN` or `USD`.
+    currency: str
+
+
+class InstanceInsightPlan(TypedDict):
+    # The plan's id.
+    id: str
+    # The plan's name.
+    name: str
+
+
+class InstanceSizingUsage(TypedDict):
+    # How many days of measurements the figures cover, at most 7; 0 when there are none.
+    window_days: int
+    # Average CPU use, percent of the whole instance; null when not measured.
+    cpu_avg_percent: Optional[float]
+    # CPU use that was exceeded 5% of the time; null when not measured.
+    cpu_p95_percent: Optional[float]
+    # Average memory use; null when not measured.
+    memory_avg_percent: Optional[float]
+    # Memory use that was exceeded 5% of the time; null when not measured.
+    memory_p95_percent: Optional[float]
+    # How full the instance's system disk is; null when not measured.
+    disk_used_percent: Optional[float]
+
+
+class InstanceSizingSuggestion(TypedDict):
+    plan: InstanceInsightPlan
+    monthly_price: InstanceInsightMoney
+    monthly_difference: InstanceInsightMoney
+    # `resize`: grow the instance in place.
+    how: Literal["resize", "new_instance"]
+
+
+class InstanceSizing(TypedDict):
+    # The instance's id.
+    instance_id: str
+    plan: InstanceInsightPlan
+    # What the instance costs for a full month (730 hours), before VAT; null when it cannot be
+    # priced.
+    monthly_price: Optional[InstanceInsightMoney]
+    # What the instance has cost so far this billing period, before VAT; null when billing has
+    # no figure.
+    month_to_date: Optional[InstanceInsightMoney]
+    usage: InstanceSizingUsage
+    # Whether the size fits what the instance does.
+    verdict: Literal["right_size", "too_small", "too_big", "not_enough_data"]
+    # Why, in one sentence.
+    reason: str
+    # The plan to move to; null when there is none to suggest.
+    suggestion: Optional[InstanceSizingSuggestion]
+    # Where the usage was measured.
+    source: Literal["measured_in_vm", "measured_by_platform"]
+    # When the figures were read (RFC 3339).
+    as_of: str
+
+
+class InstanceActivityProgramsItem(TypedDict):
+    # The program's name, without arguments: letters, digits and `._+-`, at most 24.
+    name: str
+    # Percent of the whole instance's CPU.
+    cpu_percent: float
+    # Memory in MB.
+    memory_mb: float
+
+
+class InstanceActivity(TypedDict):
+    # When the figures were measured (RFC 3339).
+    as_of: str
+    # CPU use, percent of the whole instance.
+    cpu_percent: Optional[float]
+    # Memory use, without what the system would free when needed.
+    memory_percent: Optional[float]
+    # How full the instance's system disk is.
+    disk_percent: Optional[float]
+    # Bytes received a second (bytes, not bits).
+    network_in_bps: Optional[float]
+    # Bytes sent a second (bytes, not bits).
+    network_out_bps: Optional[float]
+    # The busiest programs over the last half hour, the busiest first, at most 10.
+    programs: List[InstanceActivityProgramsItem]
+    # Where the figures were measured.
+    source: Literal["measured_in_vm", "measured_by_platform"]
 
 
 class InstanceAccessSourcesItem(TypedDict):

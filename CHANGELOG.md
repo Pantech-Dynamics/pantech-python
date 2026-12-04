@@ -6,6 +6,15 @@ All notable changes to the `pantech` package. The newest version heading
 
 ## Unreleased
 
+## 0.13.0 (2026-12-04)
+
+- `client.instances.get_sizing(instance_id)`: what an instance costs a month and so far this billing period, how much of its
+  plan it uses, whether the plan fits, and a better-fitting plan when there is one (`InstanceSizing`).
+- `client.instances.get_activity(instance_id)`: what uses an instance now: CPU, memory, disk, network and the busiest
+  programs by name (`InstanceActivity`).
+- `examples/right_size.py` prints every running instance's cost and whether its plan fits.
+- Types follow the current public API spec.
+
 ## 0.12.0 (2026-12-01)
 
 - AI migration proposals: `client.migrate.migrations.proposals.create(migration_id)`, `list`, `list_all`, `get`,
