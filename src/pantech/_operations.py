@@ -76,6 +76,8 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
     "getInstanceMetrics": ("GET", "/instances/{instance_id}/metrics", "instances.get_metrics"),
     "getInstanceUsage": ("GET", "/instances/{instance_id}/usage", "instances.get_usage"),
     "getInstanceAccess": ("GET", "/instances/{instance_id}/access", "instances.get_access"),
+    "getInstanceSizing": ("GET", "/instances/{instance_id}/sizing", "instances.get_sizing"),
+    "getInstanceActivity": ("GET", "/instances/{instance_id}/activity", "instances.get_activity"),
     "listInstanceVolumes": ("GET", "/instances/{instance_id}/volumes", "instances.list_volumes"),
     "listInstanceSnapshots": ("GET", "/instances/{instance_id}/snapshots", "instances.list_snapshots"),
     "createInstanceSnapshot": ("POST", "/instances/{instance_id}/snapshots", "instances.create_snapshot"),

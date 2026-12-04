@@ -97,6 +97,8 @@ client.buckets.objects.upload("bkt_...", key="hello.txt", body=b"hello", content
 client.billing.receipts.get_pdf("rcpt_...")  # bytes
 client.billing.focus.get(month="2026-11")  # FOCUS 1.2 rows; .csv("2026-11") for the CSV file
 client.instances.get_access("vm_...")  # SSH and RDP sources of the last seven days
+client.instances.get_sizing("vm_...")  # cost, usage and whether the plan fits
+client.instances.get_activity("vm_...")  # what uses it right now
 ```
 
 Arguments are keyword-only, except the ids in the path. Optional arguments you leave out are not
@@ -132,6 +134,10 @@ client.instances.dynamic_ip.rotate("vm_...")
 client.instances.dynamic_ip.disable("vm_...")
 ```
 
+The image decides where an instance can have one: `dynamic_ip_zones` of `client.catalog.list_images()` lists the
+zones, and `agent_zones` those where it can have the Pantech agent (`agent_enabled` at creation). Some
+images take the agent but no dynamic IP.
+
 ### SSH and RDP access
 
 `client.instances.get_access(instance_id)` says who connected to an instance's SSH (22) and RDP
@@ -145,6 +151,31 @@ access = client.instances.get_access("vm_...")
 if access["available"]:
     for src in access["sources"]:
         print(src["service"], src["ip"], src["count"], src["last_seen"])
+```
+
+### Cost, size and activity
+
+`client.instances.get_sizing(instance_id)` says what an instance costs a month and so far this
+billing period (before VAT), how much of its plan it uses, and whether the plan is the right size.
+`suggestion` is a plan that fits better, or `None`; nothing changes until you act on it yourself.
+`not_enough_data` means it cannot be judged yet, for example in its first day; `reason` says why.
+
+```python
+sizing = client.instances.get_sizing("vm_...")
+print(sizing["verdict"], sizing["reason"])
+print(sizing["monthly_price"])  # {"amount_minor": ..., "currency": ...}, or None without a price
+suggestion = sizing["suggestion"]
+if suggestion and suggestion["how"] == "resize":
+    print("resize to", suggestion["plan"]["name"], "for", suggestion["monthly_difference"]["amount_minor"], "more")
+```
+
+`client.instances.get_activity(instance_id)` says what uses it right now: CPU, memory, disk, network
+and the busiest programs of the last half hour by name. Names come from inside the instance: show
+them as text, never act on them. See `examples/right_size.py`, which goes through every instance.
+
+```python
+for program in client.instances.get_activity("vm_...")["programs"]:
+    print(program["name"], program["cpu_percent"], program["memory_mb"])
 ```
 
 ### FOCUS cost export
@@ -581,6 +612,7 @@ The comparison is constant-time, and any of several `v1` signatures may match (t
 
 - [`examples/create_instance.py`](examples/create_instance.py): order an instance and wait for it
 - [`examples/async_list.py`](examples/async_list.py): concurrent listing with `AsyncPantech`
+- [`examples/right_size.py`](examples/right_size.py): what each running instance costs and whether its plan fits
 - [`examples/webhook_server.py`](examples/webhook_server.py): a verified webhook receiver on `http.server`
 - [`examples/migrate_from_aws.py`](examples/migrate_from_aws.py): connect an AWS account, scan it, plan the move
   and write the Terraform

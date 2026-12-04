@@ -146,9 +146,11 @@ from ..types._generated import (
     ImageList,
     Instance,
     InstanceAccess,
+    InstanceActivity,
     InstanceList,
     InstanceOrder,
     InstanceOrderList,
+    InstanceSizing,
     IssueVolumeKeyCredentialResponse,
     Kubeconfig,
     KubernetesAutoscaling,
@@ -1961,6 +1963,58 @@ class InstancesResource(InstanceOrderWaiter):
             self._client.request(
                 "GET",
                 f"/instances/{path_param(instance_id)}/access",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def get_sizing(
+        self,
+        instance_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> InstanceSizing:
+        """Get instance size advice.
+
+        ``GET /instances/{instance_id}/sizing``
+
+        Args:
+          instance_id: The resource's id.
+        """
+        return cast(
+            "InstanceSizing",
+            self._client.request(
+                "GET",
+                f"/instances/{path_param(instance_id)}/sizing",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def get_activity(
+        self,
+        instance_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> InstanceActivity:
+        """Get instance activity.
+
+        ``GET /instances/{instance_id}/activity``
+
+        Args:
+          instance_id: The resource's id.
+        """
+        return cast(
+            "InstanceActivity",
+            self._client.request(
+                "GET",
+                f"/instances/{path_param(instance_id)}/activity",
                 query=merge_params({}, extra_query),
                 extra_headers=extra_headers,
                 timeout=timeout,
