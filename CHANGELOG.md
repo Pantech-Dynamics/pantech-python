@@ -6,6 +6,29 @@ All notable changes to the `pantech` package. The newest version heading
 
 ## Unreleased
 
+## 0.14.0 (2026-12-06)
+
+- Goals: `client.goals.list()`, `create`, `draft` (one sentence into a goal to confirm; it creates nothing, sends no
+  Idempotency-Key and takes no `idempotency_key`), `get`, `update` (pause, resume or change `approval_mode`) and
+  `delete`; `client.goals.proposals.list(goal_id, limit=..., cursor=...)`, `list_all`, `approve(proposal_id,
+  version=...)` and `reject(proposal_id)`. Types `Goal`, `GoalTemplate`, `GoalTemplateInput`, `GoalDraft`,
+  `GoalProposal`, `GoalList`, `GoalProposalList` and the request bodies.
+- `pantech.GoalErrorCode` / `GOAL_ERROR_CODES`: `GOAL_LIMIT_REACHED`, `GOAL_MODE_CREATOR_ONLY`, `PROPOSAL_STALE`,
+  `PROPOSAL_EXPIRED`, `PROPOSAL_ALREADY_DECIDED`, `PROPOSAL_NOT_APPROVABLE`, `IDEMPOTENCY_CONFLICT`, `VALIDATION_FAILED`,
+  `GOAL_DRAFT_INVALID`, `GOAL_PLANNER_UNAVAILABLE` and `GOALS_UNAVAILABLE`.
+- `client.resource_map.get()`: every resource with what it has cost this month, and how they connect (`ResourceMap`,
+  `ResourceMapNode`, `ResourceMapEdge`): configured links and measured traffic between your instances, with `partial`
+  naming kinds that could not be read in time.
+- Instance sizing carries `partner_recommendation`, true when a partner's recommendation produced or agreed with the
+  advice, and `verdict` can be `idle`: the instance has done almost nothing for a week, and no plan is suggested.
+- Migration estimates carry `source_list_hidden_reason`: `pantech_not_cheaper` when a list price was found but is not
+  given because Pantech is not cheaper for the same servers, else `None`.
+- `client.request(..., send_idempotency_key=False)` sends a write without an Idempotency-Key.
+- `examples/goals.py` drafts a goal, creates it and lists its proposals; `examples/migrate_from_aws.py` says when the
+  list price is hidden. Access policies take the `goals:Read`, `goals:Create`, `goals:Update`, `goals:Delete` and
+  `goals:Approve` actions.
+- The vendored spec follows the current public API.
+
 ## 0.13.0 (2026-12-04)
 
 - `client.instances.get_sizing(instance_id)`: what an instance costs a month and so far this billing period, how much of its

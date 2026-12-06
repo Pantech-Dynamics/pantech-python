@@ -119,6 +119,8 @@ def main() -> int:
                         f"{money(estimate['source_list_monthly_minor'], 'USD')} a month "
                         f"({estimate['source_list_servers']} servers)"
                     )
+                elif estimate["source_list_hidden_reason"] == "pantech_not_cheaper":
+                    print("  the list price is not shown: Pantech is not cheaper for these servers")
                 elif estimate["source_list_unpriced"]:
                     print(f"  {estimate['source_list_unpriced']} planned servers have no public list price")
 
