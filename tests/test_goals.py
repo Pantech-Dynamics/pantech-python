@@ -158,8 +158,9 @@ def test_get_update_delete_goal(make_client) -> None:  # type: ignore[no-untyped
 @pytest.mark.parametrize(
     ("status", "code", "error"),
     [
-        (409, "GOAL_LIMIT_REACHED", pantech.ConflictError),
-        (409, "GOAL_MODE_CREATOR_ONLY", pantech.ConflictError),
+        (403, "GOAL_LIMIT_REACHED", pantech.PermissionDeniedError),
+        (403, "GOAL_MODE_CREATOR_ONLY", pantech.PermissionDeniedError),
+        (409, "GOAL_PAUSED_BY_PANTECH", pantech.ConflictError),
         (409, "IDEMPOTENCY_CONFLICT", pantech.ConflictError),
         (422, "VALIDATION_FAILED", pantech.ValidationError),
     ],
@@ -189,6 +190,8 @@ def test_goal_error_codes() -> None:
         "PROPOSAL_EXPIRED",
         "PROPOSAL_ALREADY_DECIDED",
         "PROPOSAL_NOT_APPROVABLE",
+        "GOAL_PAUSED_BY_PANTECH",
+        "CONFLICT",
         "IDEMPOTENCY_CONFLICT",
         "VALIDATION_FAILED",
         "GOAL_DRAFT_INVALID",
@@ -228,6 +231,37 @@ def test_approve_proposal(make_client) -> None:  # type: ignore[no-untyped-def]
     assert (p["state"], p["operation_id"]) == ("running", "op_1")
 
 
+def test_each_approval_gets_its_own_idempotency_key(make_client) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(json_response(200, proposal("gprop_1", state="running")))
+    client = make_client(rec)
+    client.goals.proposals.approve("gprop_1", version=1)
+    client.goals.proposals.approve("gprop_1", version=2)
+    keys = [r.headers["idempotency-key"] for r in rec.requests]
+    assert all(UUID.match(k) for k in keys)
+    assert keys[0] != keys[1]
+
+
+def test_hidden_monthly_effect_stays_none(make_client) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(json_response(200, {"data": [proposal("gprop_1", monthly_effect=None)], "next_cursor": None}))
+    page = make_client(rec).goals.proposals.list("goal_1")
+    assert page["data"][0]["monthly_effect"] is None
+
+
+def test_paused_by_pantech_goal_cannot_be_resumed(make_client) -> None:  # type: ignore[no-untyped-def]
+    paused = {**GOAL, "status": "paused", "paused_reason": "paused_by_pantech", "version": 2}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.method == "PATCH":
+            return problem(409, "GOAL_PAUSED_BY_PANTECH", "Only Pantech support resumes it.")
+        return json_response(200, paused)
+
+    client = make_client(Recorder(answer))
+    assert client.goals.get("goal_1")["paused_reason"] == "paused_by_pantech"
+    with pytest.raises(pantech.ConflictError) as caught:
+        client.goals.update("goal_1", status="active")
+    assert caught.value.code == "GOAL_PAUSED_BY_PANTECH"
+
+
 def test_reject_proposal(make_client) -> None:  # type: ignore[no-untyped-def]
     rec = Recorder(json_response(200, proposal("gprop_1", state="rejected", approvable=False)))
     p = make_client(rec).goals.proposals.reject("gprop_1")
@@ -239,7 +273,15 @@ def test_reject_proposal(make_client) -> None:  # type: ignore[no-untyped-def]
 
 
 @pytest.mark.parametrize(
-    "code", ["PROPOSAL_STALE", "PROPOSAL_EXPIRED", "PROPOSAL_ALREADY_DECIDED", "PROPOSAL_NOT_APPROVABLE"]
+    "code",
+    [
+        "PROPOSAL_STALE",
+        "PROPOSAL_EXPIRED",
+        "PROPOSAL_ALREADY_DECIDED",
+        "PROPOSAL_NOT_APPROVABLE",
+        "GOAL_PAUSED_BY_PANTECH",
+        "CONFLICT",
+    ],
 )
 def test_approve_conflicts(make_client, code: str) -> None:  # type: ignore[no-untyped-def]
     rec = Recorder(problem(409, code, "Cannot approve this proposal."))

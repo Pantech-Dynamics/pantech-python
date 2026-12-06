@@ -169,18 +169,23 @@ MigrateErrorCode = Literal[
 # usual ones. A proposal that cannot be approved is a 409 (ConflictError) with
 # PROPOSAL_STALE (read the goal's proposals again), PROPOSAL_EXPIRED (past its
 # 24 hours), PROPOSAL_ALREADY_DECIDED or PROPOSAL_NOT_APPROVABLE (a
-# new_instance proposal is advice). GOAL_PLANNER_UNAVAILABLE answers only
-# goals.draft: everything else about goals still works.
+# new_instance proposal is advice), GOAL_PAUSED_BY_PANTECH (Pantech paused its
+# goal: only Pantech support resumes it, though its proposals can still be
+# rejected) or CONFLICT (the proposal changed while its operation was asked
+# for: read it again). GOAL_PLANNER_UNAVAILABLE answers only goals.draft:
+# everything else about goals still works.
 GoalErrorCode = Literal[
     "GOALS_UNAVAILABLE",
     "GOAL_LIMIT_REACHED",
     "GOAL_MODE_CREATOR_ONLY",
     "GOAL_DRAFT_INVALID",
     "GOAL_PLANNER_UNAVAILABLE",
+    "GOAL_PAUSED_BY_PANTECH",
     "PROPOSAL_STALE",
     "PROPOSAL_EXPIRED",
     "PROPOSAL_ALREADY_DECIDED",
     "PROPOSAL_NOT_APPROVABLE",
+    "CONFLICT",
     "IDEMPOTENCY_CONFLICT",
     "VALIDATION_FAILED",
 ]

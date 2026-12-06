@@ -5297,6 +5297,10 @@ class MigrationEstimate(TypedDict):
     # Why a list price that was found is not given: `pantech_not_cheaper` when Pantech's monthly
     # estimate for the same servers is not lower, or cannot be read right now.
     source_list_hidden_reason: Optional[str]
+    # Why the source's bill, read from the customer's cloud, is not given: `pantech_not_cheaper`
+    # when Pantech's monthly estimate, priced by billing in the bill's own currency, is not
+    # lower, or cannot be priced in that currency right now.
+    source_bill_hidden_reason: Optional[str]
 
 
 class MigrationSummary(TypedDict):

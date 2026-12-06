@@ -46,7 +46,8 @@ def template_input(template: GoalTemplate) -> GoalTemplateInput:
 
 def money(effect: Optional[GoalProposalMonthlyEffect]) -> str:
     if effect is None:
-        return "(no price)"
+        # It cannot be priced, or the key's member may not read billing: hidden, not zero.
+        return "hidden"
     sign = "-" if effect["amount_minor"] < 0 else ""
     minor = abs(effect["amount_minor"])
     return f"{sign}{effect['currency']} {minor // 100}.{minor % 100:02d} a month"

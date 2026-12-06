@@ -231,7 +231,10 @@ goal = client.goals.create(
 for p in client.goals.proposals.list_all(goal["id"]):
     if not p["approvable"]:
         continue
-    print(p["change"], p["resource"]["name"], p["current"], "->", p["proposed"], p["monthly_effect"], p["risk"])
+    # monthly_effect is None without billing:Read (or when it cannot be priced): show "hidden", not 0.
+    effect = p["monthly_effect"]
+    shown = f"{effect['amount_minor']} {effect['currency']}" if effect else "hidden"
+    print(p["change"], p["resource"]["name"], p["current"], "->", p["proposed"], shown, p["risk"])
     approved = client.goals.proposals.approve(p["id"], version=p["version"])
     if approved["operation_id"]:
         client.operations.wait(approved["operation_id"])
@@ -244,7 +247,9 @@ client.goals.update(goal["id"], status="paused")
 change's own permission on the resource (`instances:Stop`, `instances:Resize`, `volumes:Delete`…).
 Goal errors are in `pantech.GoalErrorCode` / `pantech.GOAL_ERROR_CODES`: a proposal that cannot be
 approved raises `ConflictError` with `PROPOSAL_STALE` (read the proposals again),
-`PROPOSAL_EXPIRED`, `PROPOSAL_ALREADY_DECIDED` or `PROPOSAL_NOT_APPROVABLE`; also
+`PROPOSAL_EXPIRED`, `PROPOSAL_ALREADY_DECIDED`, `PROPOSAL_NOT_APPROVABLE`, `GOAL_PAUSED_BY_PANTECH`
+(Pantech paused the goal; only Pantech support resumes it, and its proposals can still be rejected)
+or `CONFLICT` (the proposal changed while its operation was asked for); also
 `GOAL_LIMIT_REACHED` (20 goals), `GOAL_MODE_CREATOR_ONLY`, `GOAL_DRAFT_INVALID`,
 `GOAL_PLANNER_UNAVAILABLE` (drafting only), `GOALS_UNAVAILABLE`, `IDEMPOTENCY_CONFLICT` and
 `VALIDATION_FAILED`. See `examples/goals.py`.
@@ -346,7 +351,10 @@ account's crypto-mining, backdoor and trojan findings (`security_findings`). A p
 `estimate["source_list_monthly_minor"]` prices the planned servers at their provider's public list
 price, useful where the source's own bill cannot be read. It is given only where Pantech's estimate
 for the same servers is lower; otherwise `source_list_hidden_reason` is `pantech_not_cheaper` (and
-`None` when nothing was hidden).
+`None` when nothing was hidden). The source's own bill follows the same rule: when Pantech's estimate,
+priced in the bill's currency, is not lower, `source_monthly_minor` is `None` and
+`source_bill_hidden_reason` is `pantech_not_cheaper`, while `source_known`, `source_currency` and
+`source_months` stay.
 
 Pantech reviews every plan's scanned resources automatically. A plan whose `risk_level` is
 `review` or `high` has `review_status` `pending` until Pantech has looked at it (`risk_reasons` say
