@@ -28,6 +28,8 @@ All notable changes to the `pantech` package. The newest version heading
   `pantech_not_cheaper` when the source's bill was read but is not given because Pantech is not cheaper in that bill's
   currency (then `source_monthly_minor` is `None`), else `None`.
 - `client.request(..., send_idempotency_key=False)` sends a write without an Idempotency-Key.
+- A resource id of `.` or `..` raises `ValueError` before anything is sent: `quote()` leaves dots alone, and such a
+  segment could be resolved to another route on the way.
 - `examples/goals.py` drafts a goal, creates it and lists its proposals; `examples/migrate_from_aws.py` says when the
   list price or the source's bill is hidden. Access policies take the `goals:Read`, `goals:Create`, `goals:Update`, `goals:Delete` and
   `goals:Approve` actions.

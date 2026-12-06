@@ -81,6 +81,10 @@ def path_param(value: str) -> str:
     """Escapes one path segment, so an id can never change the route."""
     if not isinstance(value, str) or value == "":
         raise ValueError(f"expected a non-empty id string, got {value!r}")
+    # quote() leaves dots alone, and a "." or ".." segment can be resolved on
+    # the way, which would send the call to another route.
+    if value in (".", ".."):
+        raise ValueError(f"{value!r} is not a valid id")
     return quote(value, safe="")
 
 

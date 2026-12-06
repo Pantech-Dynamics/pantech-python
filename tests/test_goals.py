@@ -311,3 +311,16 @@ async def test_async_goals(make_async_client) -> None:  # type: ignore[no-untype
     assert approved["state"] == "running"
     assert "idempotency-key" not in rec.requests[0].headers
     assert UUID.match(rec.requests[2].headers["idempotency-key"])
+
+
+@pytest.mark.parametrize("bad", [".", ".."])
+def test_dot_segment_ids_are_refused(make_client, bad: str) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(json_response(200, GOAL))
+    client = make_client(rec)
+    with pytest.raises(ValueError, match="not a valid id"):
+        client.goals.get(bad)
+    with pytest.raises(ValueError, match="not a valid id"):
+        client.goals.delete(bad)
+    with pytest.raises(ValueError, match="not a valid id"):
+        client.goals.proposals.approve(bad, version=1)
+    assert rec.requests == []
