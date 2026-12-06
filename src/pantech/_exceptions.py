@@ -56,7 +56,7 @@ __all__ = [
 
 # The problem ``code``s Pantech DNS answers with, besides the platform's usual
 # ones (VALIDATION_FAILED, FORBIDDEN, NOT_FOUND, IDEMPOTENCY_CONFLICT,
-# INSUFFICIENT_DELETE_SCOPE, RATE_LIMITED…). Compare ``err.code`` with these.
+# INSUFFICIENT_SCOPE, RATE_LIMITED…). Compare ``err.code`` with these.
 DNSErrorCode = Literal[
     "DNS_UNAVAILABLE",
     "DNS_ZONE_NOT_FOUND",

@@ -324,3 +324,27 @@ def test_dot_segment_ids_are_refused(make_client, bad: str) -> None:  # type: ig
     with pytest.raises(ValueError, match="not a valid id"):
         client.goals.proposals.approve(bad, version=1)
     assert rec.requests == []
+
+
+def test_draft_daily_bound_is_not_retried(make_client) -> None:  # type: ignore[no-untyped-def]
+    draft = {"name": "n", "kind": "stop_idle", "template": TEMPLATE, "approval_mode": "ask_every_change"}
+    rec = Recorder(
+        problem(429, "RATE_LIMITED", "Too many goal drafts.", headers={"Retry-After": "3600"}),
+        json_response(200, draft),
+    )
+    with pytest.raises(pantech.RateLimitError) as caught:
+        make_client(rec).goals.draft(sentence="stop idle VMs")
+    assert caught.value.code == "RATE_LIMITED"
+    assert caught.value.retry_after == 3600
+    assert len(rec.requests) == 1
+
+
+def test_draft_short_wait_is_retried(make_client) -> None:  # type: ignore[no-untyped-def]
+    draft = {"name": "n", "kind": "stop_idle", "template": TEMPLATE, "approval_mode": "ask_every_change"}
+    rec = Recorder(
+        problem(429, "RATE_LIMITED", "Too many goal drafts.", headers={"Retry-After": "0"}),
+        json_response(200, draft),
+    )
+    assert make_client(rec).goals.draft(sentence="stop idle VMs")["kind"] == "stop_idle"
+    assert len(rec.requests) == 2
+    assert all("idempotency-key" not in r.headers for r in rec.requests)

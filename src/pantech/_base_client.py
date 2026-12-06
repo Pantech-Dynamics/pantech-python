@@ -187,9 +187,23 @@ class BaseClient:
 
     # -- retry decisions -----------------------------------------------------
 
-    def _should_retry_status(self, status: int, no_replay: bool, retries_taken: int, max_retries: int) -> bool:
+    def _should_retry_status(
+        self,
+        status: int,
+        no_replay: bool,
+        retries_taken: int,
+        max_retries: int,
+        response: Optional[httpx.Response] = None,
+    ) -> bool:
         if retries_taken >= max_retries or status not in RETRYABLE_STATUSES:
             return False
+        # A Retry-After longer than MAX_RETRY_AFTER (a daily bound, such as goal
+        # drafts) is not slept through: a sooner retry would only be refused
+        # again, so the error, with its retry_after, is raised at once.
+        if response is not None:
+            retry_after = parse_retry_after(response.headers.get("retry-after"))
+            if retry_after is not None and retry_after > MAX_RETRY_AFTER:
+                return False
         return status == 429 or not no_replay
 
     def _should_retry_error(self, no_replay: bool, retries_taken: int, max_retries: int) -> bool:
@@ -347,7 +361,7 @@ class SyncAPIClient(BaseClient):
             self._log_attempt(method, path, response.status_code, retries_taken + 1)
             if response.is_success:
                 return response
-            if self._should_retry_status(response.status_code, no_replay, retries_taken, limit):
+            if self._should_retry_status(response.status_code, no_replay, retries_taken, limit, response):
                 response.close()
                 self._sleep(self._retry_delay(retries_taken, response))
                 retries_taken += 1
@@ -522,7 +536,7 @@ class AsyncAPIClient(BaseClient):
             self._log_attempt(method, path, response.status_code, retries_taken + 1)
             if response.is_success:
                 return response
-            if self._should_retry_status(response.status_code, no_replay, retries_taken, limit):
+            if self._should_retry_status(response.status_code, no_replay, retries_taken, limit, response):
                 await response.aclose()
                 await self._sleep(self._retry_delay(retries_taken, response))
                 retries_taken += 1

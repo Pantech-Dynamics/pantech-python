@@ -252,7 +252,10 @@ approved raises `ConflictError` with `PROPOSAL_STALE` (read the proposals again)
 or `CONFLICT` (the proposal changed while its operation was asked for); also
 `GOAL_LIMIT_REACHED` (20 goals), `GOAL_MODE_CREATOR_ONLY`, `GOAL_DRAFT_INVALID`,
 `GOAL_PLANNER_UNAVAILABLE` (drafting only), `GOALS_UNAVAILABLE`, `IDEMPOTENCY_CONFLICT` and
-`VALIDATION_FAILED`. See `examples/goals.py`.
+`VALIDATION_FAILED`. An organization may draft 5 goals a minute and 100 a day: past that
+`goals.draft` raises `RateLimitError` (`RATE_LIMITED`) with `retry_after`; a wait of up to a minute is
+retried for you, a longer one is raised at once. A delete approved with an AI app's key also needs
+its `delete` scope (`403 INSUFFICIENT_SCOPE`). See `examples/goals.py`.
 
 ### FOCUS cost export
 
