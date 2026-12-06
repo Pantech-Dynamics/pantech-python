@@ -2998,7 +2998,7 @@ class InstanceSizing(TypedDict):
     source: Literal["measured_in_vm", "measured_by_platform"]
     # When the figures were read (RFC 3339).
     as_of: str
-    # A partner's recommendation produced or agreed with this advice.
+    # True when our sizing partner's recommendation produced or agreed with this advice.
     partner_recommendation: bool
 
 

@@ -11188,7 +11188,7 @@ paths:
         - Instances
       summary: Get instance size advice
       description: |-
-        What the instance costs, what it uses, and whether its size fits. `verdict` is `right_size`, `too_small`, `too_big`, `not_enough_data` (less than 24 hours of measurements, memory not measured inside the instance, or no prices to compare right now) or `idle` (it has done almost nothing for a week: no plan is suggested, and nothing is ever stopped for you), and `reason` says why in one sentence. `partner_recommendation` is true when a partner's recommendation produced or agreed with this advice; the advice only ever names Pantech plans, and the reason is always Pantech's. `suggestion` names a plan to move to, with its price, or is null. `how` is `resize` when the instance can grow in place, or `new_instance` for a smaller plan: a disk cannot shrink, so moving down means creating a new instance and moving your data. Prices are what this account pays. `source` is `measured_in_vm` when the figures were measured inside the instance, else `measured_by_platform`.
+        What the instance costs, what it uses, and whether its size fits. `verdict` is `right_size`, `too_small`, `too_big`, `not_enough_data` (less than 24 hours of measurements, memory not measured inside the instance, or no prices to compare right now) or `idle` (it has done almost nothing for a week: no plan is suggested, and nothing is ever stopped for you), and `reason` says why in one sentence. `partner_recommendation` is true when our sizing partner's recommendation produced or agreed with this advice; the advice only ever names Pantech plans, and the reason is always Pantech's. `suggestion` names a plan to move to, with its price, or is null. `how` is `resize` when the instance can grow in place, or `new_instance` for a smaller plan: a disk cannot shrink, so moving down means creating a new instance and moving your data. Prices are what this account pays. `source` is `measured_in_vm` when the figures were measured inside the instance, else `measured_by_platform`.
 
         **Scope:** `read`.
       operationId: getInstanceSizing
@@ -38378,7 +38378,7 @@ components:
           description: "When the figures were read (RFC 3339)."
         partner_recommendation:
           type: boolean
-          description: "A partner's recommendation produced or agreed with this advice."
+          description: "True when our sizing partner's recommendation produced or agreed with this advice."
     InstanceActivity:
       type: object
       required:
