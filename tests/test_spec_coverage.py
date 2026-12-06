@@ -17,7 +17,7 @@ import httpx
 import pytest
 
 import pantech
-from pantech._operations import NO_REPLAY, NOT_IN_SDK, OPERATIONS
+from pantech._operations import NO_IDEMPOTENCY_KEY, NO_REPLAY, NOT_IN_SDK, OPERATIONS
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -96,6 +96,11 @@ def test_no_replay_names_are_real() -> None:
     assert set(NO_REPLAY) <= set(OPERATIONS)
 
 
+def test_no_idempotency_key_names_are_real_writes() -> None:
+    assert set(NO_IDEMPOTENCY_KEY) <= set(OPERATIONS)
+    assert all(OPERATIONS[op_id][0] != "GET" for op_id in NO_IDEMPOTENCY_KEY)
+
+
 def test_method_names_are_unique() -> None:
     names = [target for _m, _p, target in OPERATIONS.values()]
     assert len(names) == len(set(names))
@@ -128,7 +133,7 @@ def test_sync_method_calls_its_route(op_id: str) -> None:
         list(result)
     assert [(r.method, r.url.path) for r in requests] == [(method, expected_path(path))]
     if method != "GET":
-        assert "idempotency-key" in requests[0].headers
+        assert ("idempotency-key" in requests[0].headers) is (op_id not in NO_IDEMPOTENCY_KEY)
 
 
 @pytest.mark.parametrize("op_id", sorted(OPERATIONS))

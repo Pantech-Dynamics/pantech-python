@@ -127,6 +127,12 @@ from ..types._generated import (
     GetKubernetesLiveManifestsResponse,
     GetKubernetesWorkloadsResponse,
     GetObjectStorageUsageResponse,
+    Goal,
+    GoalDraft,
+    GoalList,
+    GoalProposal,
+    GoalProposalList,
+    GoalTemplateInput,
     IamActionList,
     IamAttachment,
     IamAttachmentList,
@@ -228,6 +234,7 @@ from ..types._generated import (
     RegistryToken,
     RegistryTokenList,
     RegistryTokenWithSecret,
+    ResourceMap,
     RestoreBucketObjectVersionResponse,
     SecurityGroup,
     SecurityGroupList,
@@ -600,6 +607,350 @@ class AsyncUsageResource(AsyncResource):
                 timeout=timeout,
             ),
         )
+
+
+class AsyncResourceMapResource(AsyncResource):
+    """Everything your organization runs on one map: what each resource costs and how they connect."""
+
+    async def get(
+        self,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> ResourceMap:
+        """Get the resource map.
+
+        ``GET /resource-map``
+        """
+        return cast(
+            "ResourceMap",
+            await self._client.request(
+                "GET",
+                "/resource-map",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
+class AsyncGoalsProposalsResource(AsyncResource):
+    """The changes goals propose: list, approve at the version read, or reject."""
+
+    async def list(
+        self,
+        goal_id: str,
+        *,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        cursor: Union[str, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> GoalProposalList:
+        """List a goal's proposals.
+
+        ``GET /goals/{goal_id}/proposals``
+
+        Args:
+          goal_id: The goal's id (`goal_…`).
+          limit: Items per page, 1 to 100.
+          cursor: The previous page's `next_cursor`, to get the next page.
+        """
+        return cast(
+            "GoalProposalList",
+            await self._client.request(
+                "GET",
+                f"/goals/{path_param(goal_id)}/proposals",
+                query=merge_params({"limit": limit, "cursor": cursor}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_all(
+        self,
+        goal_id: str,
+        *,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AsyncIterator[GoalProposal]:
+        """List a goal's proposals, following ``next_cursor`` through every page.
+
+        ``GET /goals/{goal_id}/proposals``
+
+        Args:
+          goal_id: The goal's id (`goal_…`).
+          limit: Items per page, 1 to 100.
+        """
+        return self._client._paginate(
+            f"/goals/{path_param(goal_id)}/proposals",
+            query=merge_params({"limit": limit}, extra_query),
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+
+    async def approve(
+        self,
+        proposal_id: str,
+        *,
+        version: int,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> GoalProposal:
+        """Approve a proposal.
+
+        ``POST /goal-proposals/{proposal_id}/approve``
+
+        Args:
+          proposal_id: The proposal's id (`gprop_…`).
+          version: The proposal's `version` as you read it.
+        """
+        return cast(
+            "GoalProposal",
+            await self._client.request(
+                "POST",
+                f"/goal-proposals/{path_param(proposal_id)}/approve",
+                query=merge_params({}, extra_query),
+                body=merge_params({"version": version}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def reject(
+        self,
+        proposal_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> GoalProposal:
+        """Reject a proposal.
+
+        ``POST /goal-proposals/{proposal_id}/reject``
+
+        Args:
+          proposal_id: The proposal's id (`gprop_…`).
+        """
+        return cast(
+            "GoalProposal",
+            await self._client.request(
+                "POST",
+                f"/goal-proposals/{path_param(proposal_id)}/reject",
+                query=merge_params({}, extra_query),
+                body=merge_params({}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
+class AsyncGoalsResource(AsyncResource):
+    """Goals: say what you want, and Pantech proposes the changes, each with its monthly effect and risk, for a person to approve."""
+
+    proposals: AsyncGoalsProposalsResource
+
+    def __init__(self, client: AsyncAPIClient) -> None:
+        super().__init__(client)
+        self.proposals = AsyncGoalsProposalsResource(client)
+
+    async def list(
+        self,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> GoalList:
+        """List goals.
+
+        ``GET /goals``
+        """
+        return cast(
+            "GoalList",
+            await self._client.request(
+                "GET",
+                "/goals",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_all(
+        self,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AsyncIterator[Goal]:
+        """List goals, following ``next_cursor`` through every page.
+
+        ``GET /goals``
+        """
+        return self._client._paginate(
+            "/goals", query=merge_params({}, extra_query), extra_headers=extra_headers, timeout=timeout
+        )
+
+    async def create(
+        self,
+        *,
+        name: str,
+        kind: Literal["stop_on_schedule", "rightsize", "stop_idle", "cleanup_storage"],
+        template: GoalTemplateInput,
+        approval_mode: Union[Literal["ask_every_change", "allow_low_risk", "allow_all"], NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Goal:
+        """Create a goal.
+
+        ``POST /goals``
+
+        Args:
+          name: 1 to 100 characters, for you; it never reaches an action.
+          approval_mode: Defaults to `ask_every_change`.
+        """
+        return cast(
+            "Goal",
+            await self._client.request(
+                "POST",
+                "/goals",
+                query=merge_params({}, extra_query),
+                body=merge_params(
+                    {"name": name, "kind": kind, "template": template, "approval_mode": approval_mode}, extra_body
+                ),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def draft(
+        self,
+        *,
+        sentence: str,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> GoalDraft:
+        """Draft a goal from a sentence.
+
+        ``POST /goals/draft``
+
+        It changes nothing, so it is sent without an ``Idempotency-Key``.
+
+        Args:
+          sentence: What you want, in one sentence.
+        """
+        return cast(
+            "GoalDraft",
+            await self._client.request(
+                "POST",
+                "/goals/draft",
+                query=merge_params({}, extra_query),
+                body=merge_params({"sentence": sentence}, extra_body),
+                send_idempotency_key=False,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def get(
+        self,
+        goal_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Goal:
+        """Get a goal.
+
+        ``GET /goals/{goal_id}``
+
+        Args:
+          goal_id: The goal's id (`goal_…`).
+        """
+        return cast(
+            "Goal",
+            await self._client.request(
+                "GET",
+                f"/goals/{path_param(goal_id)}",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def update(
+        self,
+        goal_id: str,
+        *,
+        status: Union[Literal["active", "paused"], NotGiven] = NOT_GIVEN,
+        approval_mode: Union[Literal["ask_every_change", "allow_low_risk", "allow_all"], NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Goal:
+        """Pause, resume or change a goal.
+
+        ``PATCH /goals/{goal_id}``
+
+        Args:
+          goal_id: The goal's id (`goal_…`).
+        """
+        return cast(
+            "Goal",
+            await self._client.request(
+                "PATCH",
+                f"/goals/{path_param(goal_id)}",
+                query=merge_params({}, extra_query),
+                body=merge_params({"status": status, "approval_mode": approval_mode}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def delete(
+        self,
+        goal_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> None:
+        """Delete a goal.
+
+        ``DELETE /goals/{goal_id}``
+
+        Args:
+          goal_id: The goal's id (`goal_…`).
+        """
+        await self._client.request(
+            "DELETE",
+            f"/goals/{path_param(goal_id)}",
+            query=merge_params({}, extra_query),
+            idempotency_key=idempotency_key,
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+        return None
 
 
 class AsyncCatalogResource(AsyncResource):
@@ -14051,6 +14402,8 @@ class AsyncResources:
     me: AsyncMeResource
     billing: AsyncBillingResource
     usage: AsyncUsageResource
+    resource_map: AsyncResourceMapResource
+    goals: AsyncGoalsResource
     catalog: AsyncCatalogResource
     instances: AsyncInstancesResource
     networks: AsyncNetworksResource
@@ -14078,6 +14431,8 @@ class AsyncResources:
         self.me = AsyncMeResource(client)
         self.billing = AsyncBillingResource(client)
         self.usage = AsyncUsageResource(client)
+        self.resource_map = AsyncResourceMapResource(client)
+        self.goals = AsyncGoalsResource(client)
         self.catalog = AsyncCatalogResource(client)
         self.instances = AsyncInstancesResource(client)
         self.networks = AsyncNetworksResource(client)
