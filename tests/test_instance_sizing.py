@@ -36,6 +36,7 @@ TOO_BIG: Dict[str, Any] = {
     },
     "source": "measured_in_vm",
     "as_of": "2026-12-04T10:00:00Z",
+    "partner_recommendation": False,
 }
 
 ACTIVITY: Dict[str, Any] = {
@@ -67,6 +68,21 @@ def test_get_sizing_not_enough_data(make_client) -> None:  # type: ignore[no-unt
     assert sizing["verdict"] == "not_enough_data"
     assert sizing["suggestion"] is None
     assert sizing["monthly_price"] is None
+
+
+def test_get_sizing_partner_recommendation(make_client) -> None:  # type: ignore[no-untyped-def]
+    sizing = make_client(Recorder(json_response(200, TOO_BIG))).instances.get_sizing("vm_1")
+    assert sizing["partner_recommendation"] is False
+    body = {**TOO_BIG, "partner_recommendation": True}
+    sizing = make_client(Recorder(json_response(200, body))).instances.get_sizing("vm_1")
+    assert sizing["partner_recommendation"] is True
+
+
+def test_get_sizing_idle(make_client) -> None:  # type: ignore[no-untyped-def]
+    body = {**TOO_BIG, "verdict": "idle", "reason": "It has done almost nothing for a week.", "suggestion": None}
+    sizing = make_client(Recorder(json_response(200, body))).instances.get_sizing("vm_1")
+    assert sizing["verdict"] == "idle"
+    assert sizing["suggestion"] is None
 
 
 def test_get_activity(make_client) -> None:  # type: ignore[no-untyped-def]

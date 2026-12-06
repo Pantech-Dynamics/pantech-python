@@ -279,6 +279,22 @@ def test_migration_review_fields_and_list_price(make_client) -> None:  # type: i
     assert m["risk_reasons"][0]["code"] == "gpu_instances"
     assert m["estimate"] is not None
     assert m["estimate"]["source_list_monthly_minor"] == 6074
+    assert "source_list_hidden_reason" not in m["estimate"]
+
+
+def test_estimate_hidden_list_price(make_client) -> None:  # type: ignore[no-untyped-def]
+    estimate = {
+        "source_list_priced": False,
+        "source_list_monthly_minor": None,
+        "source_list_servers": 2,
+        "source_list_unpriced": 0,
+        "source_list_hidden_reason": "pantech_not_cheaper",
+    }
+    rec = Recorder(json_response(200, {"id": "mig_1", "estimate": estimate}))
+    m = make_client(rec).migrate.migrations.get("mig_1")
+    assert m["estimate"] is not None
+    assert m["estimate"]["source_list_hidden_reason"] == "pantech_not_cheaper"
+    assert m["estimate"]["source_list_monthly_minor"] is None
 
 
 def test_move_under_review_is_a_conflict(make_client) -> None:  # type: ignore[no-untyped-def]
