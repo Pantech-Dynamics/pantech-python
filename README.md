@@ -99,6 +99,8 @@ client.billing.focus.get(month="2026-11")  # FOCUS 1.2 rows; .csv("2026-11") for
 client.instances.get_access("vm_...")  # SSH and RDP sources of the last seven days
 client.instances.get_sizing("vm_...")  # cost, usage and whether the plan fits
 client.instances.get_activity("vm_...")  # what uses it right now
+client.resource_map.get()  # every resource, what it cost this month, and how they connect
+client.goals.proposals.list("goal_...")  # the changes a goal proposed
 ```
 
 Arguments are keyword-only, except the ids in the path. Optional arguments you leave out are not
@@ -158,7 +160,10 @@ if access["available"]:
 `client.instances.get_sizing(instance_id)` says what an instance costs a month and so far this
 billing period (before VAT), how much of its plan it uses, and whether the plan is the right size.
 `suggestion` is a plan that fits better, or `None`; nothing changes until you act on it yourself.
-`not_enough_data` means it cannot be judged yet, for example in its first day; `reason` says why.
+`not_enough_data` means it cannot be judged yet, for example in its first day; `idle` means it has
+done almost nothing for a week (no plan is suggested, and nothing is ever stopped for you); `reason`
+says why. `partner_recommendation` is true when a partner's recommendation produced or agreed with
+the advice; the advice only ever names Pantech plans.
 
 ```python
 sizing = client.instances.get_sizing("vm_...")
@@ -177,6 +182,80 @@ them as text, never act on them. See `examples/right_size.py`, which goes throug
 for program in client.instances.get_activity("vm_...")["programs"]:
     print(program["name"], program["cpu_percent"], program["memory_mb"])
 ```
+
+### Resource map
+
+`client.resource_map.get()` returns everything your organization runs on one map: `nodes`
+(instances, volumes, networks, subnets, public IPs, load balancers, databases, buckets, Kubernetes
+clusters and functions) with what each has cost this calendar month so far (`monthly_cost`, `None`
+without `billing:Read`), and `edges` between them. An edge is `configured` (`attached_to`,
+`in_subnet`, `in_network`, `ip_of`, `targets`, `database_network`) or `measured`: `traffic` between
+two of your instances over the last 24 hours, with `bytes_from_to` and `bytes_to_from`. Kinds that
+could not be read in time are named in `partial`; call again for the rest.
+
+```python
+graph = client.resource_map.get()
+names = {node["id"]: node["name"] for node in graph["nodes"]}
+for edge in graph["edges"]:
+    if edge["kind"] == "traffic":
+        print(names[edge["from"]], "->", names[edge["to"]], edge["bytes_from_to"], "bytes in 24 hours")
+if graph["partial"]:
+    print("not on the map yet:", ", ".join(graph["partial"]))
+```
+
+### Goals
+
+Say what you want and Pantech proposes the changes: `stop_on_schedule`, `rightsize`, `stop_idle` or
+`cleanup_storage`. Each proposal has its monthly effect and a risk, and nothing runs until a person
+approves it, unless the goal's `approval_mode` (`ask_every_change`, `allow_low_risk`, `allow_all`)
+lets it; a delete always needs a person. Every write except `goals.draft` sends an
+`Idempotency-Key`, and its retries reuse it.
+
+```python
+# Draft from a sentence (creates nothing), then create it once it is right.
+draft = client.goals.draft(sentence="Stop my dev VMs at 7pm on weekdays and start them at 7:30")
+goal = client.goals.create(
+    name=draft["name"],
+    kind="stop_on_schedule",
+    template={
+        "instances": {"tag_key": "env", "tag_value": "dev"},
+        "schedule": {
+            "stop_at": "19:00",
+            "start_at": "07:30",
+            "time_zone": "Africa/Lagos",
+            "days": ["mon", "tue", "wed", "thu", "fri"],
+        },
+    },
+)
+
+for p in client.goals.proposals.list_all(goal["id"]):
+    if not p["approvable"]:
+        continue
+    # monthly_effect is None without billing:Read (or when it cannot be priced): show "hidden", not 0.
+    effect = p["monthly_effect"]
+    shown = f"{effect['amount_minor']} {effect['currency']}" if effect else "hidden"
+    print(p["change"], p["resource"]["name"], p["current"], "->", p["proposed"], shown, p["risk"])
+    approved = client.goals.proposals.approve(p["id"], version=p["version"])
+    if approved["operation_id"]:
+        client.operations.wait(approved["operation_id"])
+
+client.goals.update(goal["id"], status="paused")
+```
+
+`client.goals.proposals.reject(proposal_id)` dismisses one. Members need `goals:Read`,
+`goals:Create`, `goals:Update`, `goals:Delete` or `goals:Approve`, and approving also needs the
+change's own permission on the resource (`instances:Stop`, `instances:Resize`, `volumes:Delete`…).
+Goal errors are in `pantech.GoalErrorCode` / `pantech.GOAL_ERROR_CODES`: a proposal that cannot be
+approved raises `ConflictError` with `PROPOSAL_STALE` (read the proposals again),
+`PROPOSAL_EXPIRED`, `PROPOSAL_ALREADY_DECIDED`, `PROPOSAL_NOT_APPROVABLE`, `GOAL_PAUSED_BY_PANTECH`
+(Pantech paused the goal; only Pantech support resumes it, and its proposals can still be rejected)
+or `CONFLICT` (the proposal changed while its operation was asked for); also
+`GOAL_LIMIT_REACHED` (20 goals), `GOAL_MODE_CREATOR_ONLY`, `GOAL_DRAFT_INVALID`,
+`GOAL_PLANNER_UNAVAILABLE` (drafting only), `GOALS_UNAVAILABLE`, `IDEMPOTENCY_CONFLICT` and
+`VALIDATION_FAILED`. An organization may draft 5 goals a minute and 100 a day: past that
+`goals.draft` raises `RateLimitError` (`RATE_LIMITED`) with `retry_after`; a wait of up to a minute is
+retried for you, a longer one is raised at once. A delete approved with an AI app's key also needs
+its `delete` scope (`403 INSUFFICIENT_SCOPE`). See `examples/goals.py`.
 
 ### FOCUS cost export
 
@@ -273,7 +352,12 @@ A scan also reads each server's CPU, network and disk use from the source cloud'
 (`inventory["instances"][i]["usage"]`, `None` where the source did not report it) and, on AWS, the
 account's crypto-mining, backdoor and trojan findings (`security_findings`). A plan's
 `estimate["source_list_monthly_minor"]` prices the planned servers at their provider's public list
-price, useful where the source's own bill cannot be read.
+price, useful where the source's own bill cannot be read. It is given only where Pantech's estimate
+for the same servers is lower; otherwise `source_list_hidden_reason` is `pantech_not_cheaper` (and
+`None` when nothing was hidden). The source's own bill follows the same rule: when Pantech's estimate,
+priced in the bill's currency, is not lower, `source_monthly_minor` is `None` and
+`source_bill_hidden_reason` is `pantech_not_cheaper`, while `source_known`, `source_currency` and
+`source_months` stay.
 
 Pantech reviews every plan's scanned resources automatically. A plan whose `risk_level` is
 `review` or `high` has `review_status` `pending` until Pantech has looked at it (`risk_reasons` say
@@ -391,7 +475,7 @@ use cannot be revoked or deleted (`CERTIFICATE_IN_USE`).
 ### Teams and access policies
 
 `client.iam` controls who in your organization may do what. Policies are statements that allow or
-deny actions (`instances:Stop`, `dns:*`, `*:Read`) on resources (`*`, an id, or `name:staging-*`),
+deny actions (`instances:Stop`, `goals:Approve`, `dns:*`, `*:Read`) on resources (`*`, an id, or `name:staging-*`),
 optionally only from some addresses or with MFA; attach them to members or teams. `pantech.iam`
 builds statements and checks the API's limits before the call.
 
@@ -542,7 +626,8 @@ Every method also takes `timeout=`, `extra_headers=`, `extra_query=` and (with a
 ## Retries and idempotency
 
 Every POST, PUT, PATCH and DELETE gets a fresh UUIDv4 `Idempotency-Key`, and retries resend the
-same key, so the API returns the first result instead of repeating the change. Connection errors,
+same key, so the API returns the first result instead of repeating the change. `goals.draft` is the
+exception: it changes nothing and takes no key. Connection errors,
 timeouts, `429`, `500`, `502`, `503` and `504` are retried up to `max_retries` times with jittered
 exponential backoff, or after the `Retry-After` the API sends.
 
@@ -588,7 +673,8 @@ container registry (`REGISTRY_NAMESPACE_NOT_SET`, `TAG_IMMUTABLE`, `REPOSITORY_L
 `CERTIFICATE_NOT_EXPORTABLE`…), `pantech.MigrateErrorCode` / `pantech.MIGRATE_ERROR_CODES` for
 Migrate's review gate and AI proposals (`MIGRATION_REVIEW_REQUIRED`, `MIGRATION_REVIEW_REJECTED`,
 `MIGRATE_PLANNER_UNAVAILABLE`, `MIGRATION_PROPOSAL_HELD`…), and `pantech.BillingErrorCode` /
-`pantech.BILLING_ERROR_CODES` for the FOCUS export (`INVALID_MONTH`…).
+`pantech.BILLING_ERROR_CODES` for the FOCUS export (`INVALID_MONTH`…), and `pantech.GoalErrorCode` /
+`pantech.GOAL_ERROR_CODES` for goals (`PROPOSAL_STALE`, `GOAL_LIMIT_REACHED`…).
 
 ## Webhooks
 
@@ -613,6 +699,8 @@ The comparison is constant-time, and any of several `v1` signatures may match (t
 - [`examples/create_instance.py`](examples/create_instance.py): order an instance and wait for it
 - [`examples/async_list.py`](examples/async_list.py): concurrent listing with `AsyncPantech`
 - [`examples/right_size.py`](examples/right_size.py): what each running instance costs and whether its plan fits
+- [`examples/goals.py`](examples/goals.py): draft a goal from a sentence, create it, and list (or approve) its
+  proposals
 - [`examples/webhook_server.py`](examples/webhook_server.py): a verified webhook receiver on `http.server`
 - [`examples/migrate_from_aws.py`](examples/migrate_from_aws.py): connect an AWS account, scan it, plan the move
   and write the Terraform

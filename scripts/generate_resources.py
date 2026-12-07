@@ -131,6 +131,12 @@ FAMILY_DOCS = {
     ),
     "buckets.multipart": "Multipart uploads for large objects.",
     "operations": "Follow asynchronous changes.",
+    "resource_map": "Everything your organization runs on one map: what each resource costs and how they connect.",
+    "goals": (
+        "Goals: say what you want, and Pantech proposes the changes, each with its monthly effect and risk, "
+        "for a person to approve."
+    ),
+    "goals.proposals": "The changes goals propose: list, approve at the version read, or reject.",
 }
 
 # Responses that carry a one-time secret: wrapped so ``repr()`` and logging
@@ -151,9 +157,9 @@ RESERVED = {
 }
 
 
-def read_table() -> Tuple[Dict[str, Tuple[str, str, str]], frozenset, frozenset]:  # type: ignore[type-arg]
+def read_table() -> Tuple[Dict[str, Tuple[str, str, str]], frozenset, frozenset, frozenset]:  # type: ignore[type-arg]
     mod = load_table()
-    return mod.OPERATIONS, mod.NO_REPLAY, frozenset(mod.NOT_IN_SDK)
+    return mod.OPERATIONS, mod.NO_REPLAY, frozenset(mod.NOT_IN_SDK), mod.NO_IDEMPOTENCY_KEY
 
 
 @dataclass
@@ -203,9 +209,16 @@ TYPING = {"Any", "Dict", "List", "Literal", "Optional", "Union"}
 
 
 class Renderer:
-    def __init__(self, reg: TypeRegistry, no_replay: frozenset, is_async: bool) -> None:  # type: ignore[type-arg]
+    def __init__(
+        self,
+        reg: TypeRegistry,
+        no_replay: frozenset,  # type: ignore[type-arg]
+        is_async: bool,
+        no_idempotency_key: frozenset = frozenset(),  # type: ignore[type-arg]
+    ) -> None:
         self.reg = reg
         self.no_replay = no_replay
+        self.no_idempotency_key = no_idempotency_key
         self.is_async = is_async
         self.prefix = "Async" if is_async else ""
         self.used_types: Set[str] = set()
@@ -262,7 +275,7 @@ class Renderer:
             sig.append(f"        {p.name}: Union[{self.note(p.type)}, NotGiven] = NOT_GIVEN,")
         if op.binary_body and not paginate:
             sig.append("        content_type: Union[str, NotGiven] = NOT_GIVEN,")
-        if op.method != "GET" and not paginate:
+        if op.method != "GET" and not paginate and op.operation_id not in self.no_idempotency_key:
             sig.append("        idempotency_key: Optional[str] = None,")
         sig.append("        extra_headers: Optional[Headers] = None,")
         if op.returns != "stream":
@@ -311,6 +324,8 @@ class Renderer:
             ]
         if op.operation_id in self.no_replay and not paginate:
             doc += ["", "        Not replayed by the API, so it is sent once and not retried after an error."]
+        if op.operation_id in self.no_idempotency_key and not paginate:
+            doc += ["", "        It changes nothing, so it is sent without an ``Idempotency-Key``."]
         if documented:
             doc += ["", "        Args:"]
             for p in documented:
@@ -364,7 +379,9 @@ class Renderer:
             call.append("    body=body,")
         elif op.binary_body:
             call.append("    content=body,")
-        if op.method != "GET":
+        if op.operation_id in self.no_idempotency_key:
+            call.append("    send_idempotency_key=False,")
+        elif op.method != "GET":
             call.append("    idempotency_key=idempotency_key,")
         if op.operation_id in self.no_replay:
             call.append("    no_replay=True,")
@@ -466,13 +483,13 @@ class Renderer:
 
 
 def render(is_async: bool) -> str:
-    table, no_replay, skip = read_table()
+    table, no_replay, skip, no_idempotency_key = read_table()
     reg = TypeRegistry(load_spec())
     reg.build_components(skip=schemas_only_for(reg.spec, skip))
     ops = build_operations(reg, skip)
     root = build_tree(ops, table)
     out = OUT_DIR / ("_async.py" if is_async else "_sync.py")
-    return ruff_format(Renderer(reg, no_replay, is_async).module(root), str(out))
+    return ruff_format(Renderer(reg, no_replay, is_async, no_idempotency_key).module(root), str(out))
 
 
 def main() -> int:

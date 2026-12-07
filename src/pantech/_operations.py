@@ -30,6 +30,18 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
     # Usage
     "getUsage": ("GET", "/usage", "usage.get"),
     "getUsageByResource": ("GET", "/usage/by-resource", "usage.get_by_resource"),
+    # Resource map
+    "getResourceMap": ("GET", "/resource-map", "resource_map.get"),
+    # Goals
+    "listGoals": ("GET", "/goals", "goals.list"),
+    "createGoal": ("POST", "/goals", "goals.create"),
+    "draftGoal": ("POST", "/goals/draft", "goals.draft"),
+    "getGoal": ("GET", "/goals/{goal_id}", "goals.get"),
+    "updateGoal": ("PATCH", "/goals/{goal_id}", "goals.update"),
+    "deleteGoal": ("DELETE", "/goals/{goal_id}", "goals.delete"),
+    "listGoalProposals": ("GET", "/goals/{goal_id}/proposals", "goals.proposals.list"),
+    "approveGoalProposal": ("POST", "/goal-proposals/{proposal_id}/approve", "goals.proposals.approve"),
+    "rejectGoalProposal": ("POST", "/goal-proposals/{proposal_id}/reject", "goals.proposals.reject"),
     # Catalogue
     "listRegions": ("GET", "/regions", "catalog.list_regions"),
     "listPlans": ("GET", "/plans", "catalog.list_plans"),
@@ -728,6 +740,10 @@ NO_REPLAY: FrozenSet[str] = frozenset(
         "invokeFunction",
     }
 )
+
+# Writes that change nothing and take no Idempotency-Key: the SDK sends none,
+# and their methods take no ``idempotency_key``. They are still retried.
+NO_IDEMPOTENCY_KEY: FrozenSet[str] = frozenset({"draftGoal"})
 
 # Spec operations the SDK deliberately has no method for yet, with the reason.
 # The generators skip them (and the schemas only they use), and the coverage

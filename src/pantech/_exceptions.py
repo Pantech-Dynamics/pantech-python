@@ -43,6 +43,7 @@ __all__ = [
     "CertificateErrorCode",
     "MigrateErrorCode",
     "BillingErrorCode",
+    "GoalErrorCode",
     "DNS_ERROR_CODES",
     "DOMAIN_ERROR_CODES",
     "REGISTRY_ERROR_CODES",
@@ -50,11 +51,12 @@ __all__ = [
     "CERTIFICATE_ERROR_CODES",
     "MIGRATE_ERROR_CODES",
     "BILLING_ERROR_CODES",
+    "GOAL_ERROR_CODES",
 ]
 
 # The problem ``code``s Pantech DNS answers with, besides the platform's usual
 # ones (VALIDATION_FAILED, FORBIDDEN, NOT_FOUND, IDEMPOTENCY_CONFLICT,
-# INSUFFICIENT_DELETE_SCOPE, RATE_LIMITED…). Compare ``err.code`` with these.
+# INSUFFICIENT_SCOPE, RATE_LIMITED…). Compare ``err.code`` with these.
 DNSErrorCode = Literal[
     "DNS_UNAVAILABLE",
     "DNS_ZONE_NOT_FOUND",
@@ -163,6 +165,31 @@ MigrateErrorCode = Literal[
     "MIGRATION_PROPOSAL_STALE",
 ]
 
+# The problem ``code``s of goals and their proposals, besides the platform's
+# usual ones. A proposal that cannot be approved is a 409 (ConflictError) with
+# PROPOSAL_STALE (read the goal's proposals again), PROPOSAL_EXPIRED (past its
+# 24 hours), PROPOSAL_ALREADY_DECIDED or PROPOSAL_NOT_APPROVABLE (a
+# new_instance proposal is advice), GOAL_PAUSED_BY_PANTECH (Pantech paused its
+# goal: only Pantech support resumes it, though its proposals can still be
+# rejected) or CONFLICT (the proposal changed while its operation was asked
+# for: read it again). GOAL_PLANNER_UNAVAILABLE answers only goals.draft:
+# everything else about goals still works.
+GoalErrorCode = Literal[
+    "GOALS_UNAVAILABLE",
+    "GOAL_LIMIT_REACHED",
+    "GOAL_MODE_CREATOR_ONLY",
+    "GOAL_DRAFT_INVALID",
+    "GOAL_PLANNER_UNAVAILABLE",
+    "GOAL_PAUSED_BY_PANTECH",
+    "PROPOSAL_STALE",
+    "PROPOSAL_EXPIRED",
+    "PROPOSAL_ALREADY_DECIDED",
+    "PROPOSAL_NOT_APPROVABLE",
+    "CONFLICT",
+    "IDEMPOTENCY_CONFLICT",
+    "VALIDATION_FAILED",
+]
+
 # The problem ``code``s of the FOCUS billing export.
 BillingErrorCode = Literal[
     "INVALID_MONTH",
@@ -177,6 +204,7 @@ IAM_ERROR_CODES: FrozenSet[str] = frozenset(get_args(IamErrorCode))
 CERTIFICATE_ERROR_CODES: FrozenSet[str] = frozenset(get_args(CertificateErrorCode))
 MIGRATE_ERROR_CODES: FrozenSet[str] = frozenset(get_args(MigrateErrorCode))
 BILLING_ERROR_CODES: FrozenSet[str] = frozenset(get_args(BillingErrorCode))
+GOAL_ERROR_CODES: FrozenSet[str] = frozenset(get_args(GoalErrorCode))
 
 
 class FieldError(TypedDict):

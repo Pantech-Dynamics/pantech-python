@@ -19,6 +19,7 @@ from ._exceptions import (
     CERTIFICATE_ERROR_CODES,
     DNS_ERROR_CODES,
     DOMAIN_ERROR_CODES,
+    GOAL_ERROR_CODES,
     IAM_ERROR_CODES,
     MIGRATE_ERROR_CODES,
     REGISTRY_ERROR_CODES,
@@ -36,6 +37,7 @@ from ._exceptions import (
     DNSFailedError,
     DomainErrorCode,
     FieldError,
+    GoalErrorCode,
     IamErrorCode,
     InternalServerError,
     MigrateErrorCode,
@@ -106,5 +108,7 @@ __all__ = [
     "MIGRATE_ERROR_CODES",
     "BillingErrorCode",
     "BILLING_ERROR_CODES",
+    "GoalErrorCode",
+    "GOAL_ERROR_CODES",
     "__version__",
 ]

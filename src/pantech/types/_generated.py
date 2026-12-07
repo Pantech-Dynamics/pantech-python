@@ -13,6 +13,7 @@ __all__ = [
     "ApplyKubernetesManifestBody",
     "ApplyKubernetesManifestResponse",
     "ApplyKubernetesManifestResponseResourcesItem",
+    "ApproveGoalProposalRequest",
     "AttachIamPolicyRequest",
     "AttachPublicIPRequest",
     "AttachVolumeRequest",
@@ -97,6 +98,7 @@ __all__ = [
     "CreateFunctionKeyRequest",
     "CreateFunctionRequest",
     "CreateFunctionScheduleRequest",
+    "CreateGoalRequest",
     "CreateIamTeamRequest",
     "CreateInstanceRequest",
     "CreateInstanceRequestAddressRotation",
@@ -179,6 +181,7 @@ __all__ = [
     "DomainTransferCheck",
     "DomainTransferCheckPrice",
     "DomainWithOrder",
+    "DraftGoalRequest",
     "EmptyBucketResponse",
     "ExportedCertificate",
     "ExposeKubernetesServiceBody",
@@ -230,6 +233,19 @@ __all__ = [
     "GetKubernetesWorkloadsResponseServicesItemPortsItem",
     "GetObjectStorageUsageResponse",
     "GetObjectStorageUsageResponseHoursItem",
+    "Goal",
+    "GoalDraft",
+    "GoalList",
+    "GoalProposal",
+    "GoalProposalList",
+    "GoalProposalMonthlyEffect",
+    "GoalProposalResource",
+    "GoalTemplate",
+    "GoalTemplateInput",
+    "GoalTemplateInputInstances",
+    "GoalTemplateInputSchedule",
+    "GoalTemplateInstances",
+    "GoalTemplateSchedule",
     "IamAction",
     "IamActionList",
     "IamAttachment",
@@ -413,6 +429,7 @@ __all__ = [
     "RegistryTokenList",
     "RegistryTokenWithSecret",
     "ReimportCertificateRequest",
+    "RejectGoalProposalRequest",
     "RenameMigrationRequest",
     "RenameRequest",
     "RenewDomainRequest",
@@ -423,6 +440,10 @@ __all__ = [
     "ResizeKubernetesClusterPlanRequest",
     "ResizeRequest",
     "ResizeVolumeRequest",
+    "ResourceMap",
+    "ResourceMapEdge",
+    "ResourceMapNode",
+    "ResourceMapNodeMonthlyCost",
     "RestoreBucketObjectVersionBody",
     "RestoreBucketObjectVersionResponse",
     "RestoreRequest",
@@ -486,6 +507,7 @@ __all__ = [
     "UpdateDomainRequest",
     "UpdateFunctionRequest",
     "UpdateFunctionScheduleRequest",
+    "UpdateGoalRequest",
     "UpdateIamSettingsRequest",
     "UpdateIamTeamRequest",
     "UpdateKubernetesClusterRequest",
@@ -2967,7 +2989,7 @@ class InstanceSizing(TypedDict):
     month_to_date: Optional[InstanceSizingMonthToDate]
     usage: InstanceSizingUsage
     # Whether the size fits what the instance does.
-    verdict: Literal["right_size", "too_small", "too_big", "not_enough_data"]
+    verdict: Literal["right_size", "too_small", "too_big", "not_enough_data", "idle"]
     # Why, in one sentence.
     reason: str
     # The plan to move to; null when there is none to suggest.
@@ -2976,6 +2998,8 @@ class InstanceSizing(TypedDict):
     source: Literal["measured_in_vm", "measured_by_platform"]
     # When the figures were read (RFC 3339).
     as_of: str
+    # True when our sizing partner's recommendation produced or agreed with this advice.
+    partner_recommendation: bool
 
 
 class InstanceActivityProgramsItem(TypedDict):
@@ -3343,6 +3367,200 @@ class PricingEstimateRequest(_PricingEstimateRequestRequired, total=False):
     network_count: int
     # Snapshot storage in GB.
     snapshot_gb: int
+
+
+class GoalTemplateInstances(TypedDict):
+    """Which instances: exactly one of `all`, `instance_ids` or `tag_key`."""
+
+    # Every instance of the organization.
+    all: bool
+    # At most 100 of your instances' ids.
+    instance_ids: List[str]
+    # Instances carrying this tag.
+    tag_key: Optional[str]
+    # With `tag_key`: only this value; any value when empty.
+    tag_value: Optional[str]
+
+
+class GoalTemplateSchedule(TypedDict):
+    """A daily stop and start."""
+
+    # `HH:MM`, 24-hour, in `time_zone`.
+    stop_at: str
+    # `HH:MM`, 24-hour, in `time_zone`.
+    start_at: str
+    # An IANA time zone; your organization's (Africa/Lagos in Nigeria, UTC elsewhere) when left
+    # empty.
+    time_zone: str
+    # The days it runs; every day when empty.
+    days: List[Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]]
+
+
+class GoalTemplate(TypedDict):
+    """A kind's filled template."""
+
+    # Which instances: exactly one of `all`, `instance_ids` or `tag_key`.
+    instances: Optional[GoalTemplateInstances]
+    # A daily stop and start.
+    schedule: Optional[GoalTemplateSchedule]
+    # Propose deleting volumes unattached for 14 days.
+    volumes: bool
+    # Propose deleting snapshots older than 30 days.
+    snapshots: bool
+
+
+class GoalTemplateInputInstances(TypedDict, total=False):
+    """Exactly one of `all`, `instance_ids` or `tag_key`."""
+
+    all: bool
+    instance_ids: List[str]
+    tag_key: str
+    tag_value: str
+
+
+class _GoalTemplateInputScheduleRequired(TypedDict):
+    stop_at: str
+    start_at: str
+
+
+class GoalTemplateInputSchedule(_GoalTemplateInputScheduleRequired, total=False):
+    time_zone: str
+    days: List[Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]]
+
+
+class GoalTemplateInput(TypedDict, total=False):
+    """A kind's template: see `POST /goals` for which fields each kind takes."""
+
+    # Exactly one of `all`, `instance_ids` or `tag_key`.
+    instances: GoalTemplateInputInstances
+    schedule: GoalTemplateInputSchedule
+    volumes: bool
+    snapshots: bool
+
+
+class _CreateGoalRequestRequired(TypedDict):
+    # 1 to 100 characters, for you; it never reaches an action.
+    name: str
+    kind: Literal["stop_on_schedule", "rightsize", "stop_idle", "cleanup_storage"]
+    template: GoalTemplateInput
+
+
+class CreateGoalRequest(_CreateGoalRequestRequired, total=False):
+    # Defaults to `ask_every_change`.
+    approval_mode: Literal["ask_every_change", "allow_low_risk", "allow_all"]
+
+
+class UpdateGoalRequest(TypedDict, total=False):
+    """Set one or both."""
+
+    status: Literal["active", "paused"]
+    approval_mode: Literal["ask_every_change", "allow_low_risk", "allow_all"]
+
+
+class DraftGoalRequest(TypedDict):
+    # What you want, in one sentence.
+    sentence: str
+
+
+class ApproveGoalProposalRequest(TypedDict):
+    # The proposal's `version` as you read it.
+    version: int
+
+
+class RejectGoalProposalRequest(TypedDict, total=False):
+    """Empty."""
+
+
+class Goal(TypedDict):
+    # `goal_…`.
+    id: str
+    name: str
+    kind: Literal["stop_on_schedule", "rightsize", "stop_idle", "cleanup_storage"]
+    template: GoalTemplate
+    approval_mode: Literal["ask_every_change", "allow_low_risk", "allow_all"]
+    status: Literal["active", "paused"]
+    paused_reason: Optional[str]
+    # The permission the creator lost, for `creator_lacks_permission`.
+    paused_action: Optional[str]
+    # The member who created it; changes made without asking run as them.
+    created_by: str
+    created_at: str
+    updated_at: str
+    version: int
+
+
+class GoalList(TypedDict):
+    data: List[Goal]
+    # Always null: this list is returned whole (at most 20).
+    next_cursor: Optional[str]
+
+
+class GoalDraft(TypedDict):
+    name: str
+    kind: Literal["stop_on_schedule", "rightsize", "stop_idle", "cleanup_storage"]
+    template: GoalTemplate
+    # Always `ask_every_change` in a draft.
+    approval_mode: Literal["ask_every_change"]
+
+
+class GoalProposalResource(TypedDict):
+    type: Literal["instance", "volume", "snapshot"]
+    id: str
+    name: str
+
+
+class GoalProposalMonthlyEffect(TypedDict):
+    """What the change does to a month's bill, Pantech prices in your account's currency, before VAT; negative is a saving."""
+
+    # Minor units: kobo for NGN, cents for USD.
+    amount_minor: int
+    currency: Literal["NGN", "USD"]
+
+
+class GoalProposal(TypedDict):
+    # `gprop_…`.
+    id: str
+    goal_id: str
+    # `new_instance` is advice: a smaller plan is a new instance only you can create.
+    change: Literal[
+        "stop_instance", "start_instance", "resize_instance", "new_instance", "delete_volume", "delete_snapshot"
+    ]
+    resource: GoalProposalResource
+    # What it is now: a state (`running`, `unattached`) or a plan.
+    current: str
+    # What it would be: a state (`stopped`, `deleted`) or a plan.
+    proposed: str
+    # The plan a resize moves to, or the advice names.
+    target_plan: Optional[str]
+    # What the change does to a month's bill, Pantech prices in your account's currency, before
+    # VAT; negative is a saving.
+    monthly_effect: Optional[GoalProposalMonthlyEffect]
+    risk: Literal["low", "medium", "high"]
+    state: Literal["open", "approved", "running", "done", "failed", "rejected", "expired", "stale"]
+    # True for an open proposal that can be approved now.
+    approvable: bool
+    # 24 hours after it was made.
+    expires_at: str
+    # Who approved or rejected it; `system:goals` when it was withdrawn.
+    decided_by: Optional[str]
+    decided_at: Optional[str]
+    # It ran without asking, as the goal's creator.
+    auto_approved: bool
+    # The one operation it ran.
+    operation_id: Optional[str]
+    # Why it failed, such as `not_permitted`, `instance_busy`, `resource_gone` or
+    # `operation_failed`.
+    failure_code: Optional[str]
+    created_at: str
+    updated_at: str
+    # Name it when approving.
+    version: int
+
+
+class GoalProposalList(TypedDict):
+    data: List[GoalProposal]
+    # Pass as `cursor` for the next page; null on the last.
+    next_cursor: Optional[str]
 
 
 class ProblemErrorsItem(TypedDict):
@@ -3775,6 +3993,89 @@ class UsageByResource(TypedDict):
     period_start: str
     period_end: str
     data: List[UsageByResourceDataItem]
+
+
+class ResourceMap(TypedDict):
+    # Every resource on the map, by kind and then name.
+    nodes: List[ResourceMapNode]
+    # The links between nodes.
+    edges: List[ResourceMapEdge]
+    # The kinds that could not be read in time and are missing from `nodes`, and `traffic` when
+    # the measured edges are missing.
+    partial: List[
+        Literal[
+            "instance",
+            "volume",
+            "network",
+            "subnet",
+            "public_ip",
+            "load_balancer",
+            "database",
+            "bucket",
+            "kubernetes_cluster",
+            "function",
+            "traffic",
+        ]
+    ]
+
+
+class ResourceMapNodeMonthlyCost(TypedDict):
+    """What the resource has cost this calendar month so far, before VAT; null when billing could not answer in time or the key's member may not read billing."""
+
+    # Minor units: kobo for NGN, cents for USD.
+    amount_minor: int
+    currency: Literal["NGN", "USD"]
+
+
+class ResourceMapNode(TypedDict):
+    # The resource's id.
+    id: str
+    kind: Literal[
+        "instance",
+        "volume",
+        "network",
+        "subnet",
+        "public_ip",
+        "load_balancer",
+        "database",
+        "bucket",
+        "kubernetes_cluster",
+        "function",
+    ]
+    # The resource's name; a public IP's is its address.
+    name: str
+    # The resource's state as its own endpoint reports it, such as `running`, `stopped` or
+    # `active`.
+    status: str
+    # The zone the resource is in; null for a bucket, which belongs to a region.
+    zone: Optional[str]
+    # What the resource has cost this calendar month so far, before VAT; null when billing could
+    # not answer in time or the key's member may not read billing.
+    monthly_cost: Optional[ResourceMapNodeMonthlyCost]
+
+
+_ResourceMapEdgeRequired = TypedDict(
+    "_ResourceMapEdgeRequired",
+    {
+        # A node's id.
+        "from": str,
+        # A node's id.
+        "to": str,
+        # `attached_to`: a volume attached to an instance.
+        "kind": Literal["attached_to", "in_subnet", "in_network", "ip_of", "targets", "database_network", "traffic"],
+        # `configured` from the resources' settings, `measured` from the traffic recorded over
+        # the last 24 hours.
+        "how_known": Literal["configured", "measured"],
+        # Bytes `from` sent `to` over the last 24 hours; null on a configured edge.
+        "bytes_from_to": Optional[int],
+        # Bytes `to` sent back to `from` over the last 24 hours; null on a configured edge.
+        "bytes_to_from": Optional[int],
+    },
+)
+
+
+class ResourceMapEdge(_ResourceMapEdgeRequired):
+    pass
 
 
 class CreateCreditPurchaseRequest(TypedDict):
@@ -4983,7 +5284,7 @@ class MigrationEstimate(TypedDict):
     # `whole_account`: the source figure is the whole cloud bill.
     source_scope: Literal["whole_account"]
     # True when every planned server's source machine was priced at its provider's public on-
-    # demand list price.
+    # demand list price, and Pantech's monthly estimate for the same servers is lower.
     source_list_priced: bool
     # The planned servers' source machines at their provider's public on-demand list price, in
     # USD cents over a 730-hour month.
@@ -4993,6 +5294,13 @@ class MigrationEstimate(TypedDict):
     # Planned servers with no list price (an unsupported provider or an unknown machine type);
     # they are never estimated.
     source_list_unpriced: int
+    # Why a list price that was found is not given: `pantech_not_cheaper` when Pantech's monthly
+    # estimate for the same servers is not lower, or cannot be read right now.
+    source_list_hidden_reason: Optional[str]
+    # Why the source's bill, read from the customer's cloud, is not given: `pantech_not_cheaper`
+    # when Pantech's monthly estimate, priced by billing in the bill's own currency, is not
+    # lower, or cannot be priced in that currency right now.
+    source_bill_hidden_reason: Optional[str]
 
 
 class MigrationSummary(TypedDict):

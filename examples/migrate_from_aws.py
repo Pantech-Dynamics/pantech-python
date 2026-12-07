@@ -108,7 +108,9 @@ def main() -> int:
                     print("Pantech: part of the plan could not be priced")
                 if estimate["not_covered"]:
                     print(f"  not in the price: {', '.join(estimate['not_covered'])}")
-                if estimate["source_known"]:
+                if estimate.get("source_bill_hidden_reason") == "pantech_not_cheaper":
+                    print("AWS: the bill was read; it is shown only where Pantech is cheaper")
+                elif estimate["source_known"]:
                     print(
                         f"AWS: {money(estimate['source_monthly_minor'], estimate['source_currency'])} a month, "
                         f"the whole bill averaged over {estimate['source_months']} months"
@@ -119,6 +121,8 @@ def main() -> int:
                         f"{money(estimate['source_list_monthly_minor'], 'USD')} a month "
                         f"({estimate['source_list_servers']} servers)"
                     )
+                elif estimate["source_list_hidden_reason"] == "pantech_not_cheaper":
+                    print("  the list price is not shown: Pantech is not cheaper for these servers")
                 elif estimate["source_list_unpriced"]:
                     print(f"  {estimate['source_list_unpriced']} planned servers have no public list price")
 

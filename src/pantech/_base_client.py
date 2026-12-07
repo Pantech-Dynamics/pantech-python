@@ -10,7 +10,9 @@ The rules, from the API's conventions:
   and never shown in ``repr``.
 * Every POST, PUT, PATCH and DELETE carries an ``Idempotency-Key`` (a UUIDv4
   unless the caller passes one). Retries resend the same key, so the API
-  returns the first attempt's result instead of repeating the change.
+  returns the first attempt's result instead of repeating the change. A write
+  that changes nothing and takes none (``_operations.NO_IDEMPOTENCY_KEY``) is
+  sent without one.
 * Retries (default 3) on connection errors, timeouts, 429, 500, 502, 503 and
   504, with jittered exponential backoff, or the server's ``Retry-After``.
 * Writes the API does not replay (``_operations.NO_REPLAY``) are sent once;
@@ -185,9 +187,23 @@ class BaseClient:
 
     # -- retry decisions -----------------------------------------------------
 
-    def _should_retry_status(self, status: int, no_replay: bool, retries_taken: int, max_retries: int) -> bool:
+    def _should_retry_status(
+        self,
+        status: int,
+        no_replay: bool,
+        retries_taken: int,
+        max_retries: int,
+        response: Optional[httpx.Response] = None,
+    ) -> bool:
         if retries_taken >= max_retries or status not in RETRYABLE_STATUSES:
             return False
+        # A Retry-After longer than MAX_RETRY_AFTER (a daily bound, such as goal
+        # drafts) is not slept through: a sooner retry would only be refused
+        # again, so the error, with its retry_after, is raised at once.
+        if response is not None:
+            retry_after = parse_retry_after(response.headers.get("retry-after"))
+            if retry_after is not None and retry_after > MAX_RETRY_AFTER:
+                return False
         return status == 429 or not no_replay
 
     def _should_retry_error(self, no_replay: bool, retries_taken: int, max_retries: int) -> bool:
@@ -271,6 +287,7 @@ class SyncAPIClient(BaseClient):
         content: Optional[bytes] = None,
         idempotency_key: Optional[str] = None,
         no_replay: bool = False,
+        send_idempotency_key: bool = True,
         extra_headers: Optional[Mapping[str, str]] = None,
         timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
         max_retries: Optional[int] = None,
@@ -279,7 +296,8 @@ class SyncAPIClient(BaseClient):
         """Sends one API call with retries and returns the parsed body.
 
         *path* is relative to the base URL (``"/instances"``). This is the
-        escape hatch for anything the typed methods do not cover yet.
+        escape hatch for anything the typed methods do not cover yet. A write
+        carries an ``Idempotency-Key`` unless ``send_idempotency_key=False``.
         """
         response = self._send(
             method,
@@ -289,6 +307,7 @@ class SyncAPIClient(BaseClient):
             content=content,
             idempotency_key=idempotency_key,
             no_replay=no_replay,
+            send_idempotency_key=send_idempotency_key,
             extra_headers=extra_headers,
             timeout=timeout,
             max_retries=max_retries,
@@ -306,6 +325,7 @@ class SyncAPIClient(BaseClient):
         content: Optional[bytes] = None,
         idempotency_key: Optional[str],
         no_replay: bool,
+        send_idempotency_key: bool = True,
         extra_headers: Optional[Mapping[str, str]],
         timeout: Union[Timeout, NotGiven],
         max_retries: Optional[int],
@@ -313,7 +333,7 @@ class SyncAPIClient(BaseClient):
         stream: bool = False,
     ) -> httpx.Response:
         method = method.upper()
-        key = self._idempotency_key(method, idempotency_key)
+        key = self._idempotency_key(method, idempotency_key) if send_idempotency_key else None
         limit = self.max_retries if max_retries is None else max_retries
         retries_taken = 0
         while True:
@@ -341,7 +361,7 @@ class SyncAPIClient(BaseClient):
             self._log_attempt(method, path, response.status_code, retries_taken + 1)
             if response.is_success:
                 return response
-            if self._should_retry_status(response.status_code, no_replay, retries_taken, limit):
+            if self._should_retry_status(response.status_code, no_replay, retries_taken, limit, response):
                 response.close()
                 self._sleep(self._retry_delay(retries_taken, response))
                 retries_taken += 1
@@ -447,6 +467,7 @@ class AsyncAPIClient(BaseClient):
         content: Optional[bytes] = None,
         idempotency_key: Optional[str] = None,
         no_replay: bool = False,
+        send_idempotency_key: bool = True,
         extra_headers: Optional[Mapping[str, str]] = None,
         timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
         max_retries: Optional[int] = None,
@@ -461,6 +482,7 @@ class AsyncAPIClient(BaseClient):
             content=content,
             idempotency_key=idempotency_key,
             no_replay=no_replay,
+            send_idempotency_key=send_idempotency_key,
             extra_headers=extra_headers,
             timeout=timeout,
             max_retries=max_retries,
@@ -478,6 +500,7 @@ class AsyncAPIClient(BaseClient):
         content: Optional[bytes] = None,
         idempotency_key: Optional[str],
         no_replay: bool,
+        send_idempotency_key: bool = True,
         extra_headers: Optional[Mapping[str, str]],
         timeout: Union[Timeout, NotGiven],
         max_retries: Optional[int],
@@ -485,7 +508,7 @@ class AsyncAPIClient(BaseClient):
         stream: bool = False,
     ) -> httpx.Response:
         method = method.upper()
-        key = self._idempotency_key(method, idempotency_key)
+        key = self._idempotency_key(method, idempotency_key) if send_idempotency_key else None
         limit = self.max_retries if max_retries is None else max_retries
         retries_taken = 0
         while True:
@@ -513,7 +536,7 @@ class AsyncAPIClient(BaseClient):
             self._log_attempt(method, path, response.status_code, retries_taken + 1)
             if response.is_success:
                 return response
-            if self._should_retry_status(response.status_code, no_replay, retries_taken, limit):
+            if self._should_retry_status(response.status_code, no_replay, retries_taken, limit, response):
                 await response.aclose()
                 await self._sleep(self._retry_delay(retries_taken, response))
                 retries_taken += 1
