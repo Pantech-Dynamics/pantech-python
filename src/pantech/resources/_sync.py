@@ -90,6 +90,7 @@ from ..types._generated import (
     DomainList,
     DomainOrder,
     DomainOrderList,
+    DomainPrivacyChange,
     DomainSearchResult,
     DomainSearchResultList,
     DomainTransferCheck,
@@ -12208,7 +12209,7 @@ class DomainsResource(DomainOrderWaiter):
 
         Args:
           auto_renew: Defaults to false.
-          privacy: Defaults to true.
+          privacy: Privacy (ID protection).
           accept_terms: Must be true: the registrant accepted the [Domain Registration
               Agreement](https://pantechdynamics.com/legal/domain-registration).
         """
@@ -12257,7 +12258,7 @@ class DomainsResource(DomainOrderWaiter):
 
         Args:
           auth_code: The code from the current registrar.
-          privacy: Defaults to true.
+          privacy: Privacy (ID protection).
           accept_terms: Must be true: the registrant accepted the [Domain Registration
               Agreement](https://pantechdynamics.com/legal/domain-registration).
         """
@@ -12466,6 +12467,34 @@ class DomainsResource(DomainOrderWaiter):
                 f"/domains/{path_param(domain_id)}/renew",
                 query=merge_params({}, extra_query),
                 body=merge_params({"years": years}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def enable_privacy(
+        self,
+        domain_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> DomainPrivacyChange:
+        """Turn a domain's privacy on.
+
+        ``POST /domains/{domain_id}/privacy``
+
+        Args:
+          domain_id: The domain's id (`dom_…`).
+        """
+        return cast(
+            "DomainPrivacyChange",
+            self._client.request(
+                "POST",
+                f"/domains/{path_param(domain_id)}/privacy",
+                query=merge_params({}, extra_query),
                 idempotency_key=idempotency_key,
                 extra_headers=extra_headers,
                 timeout=timeout,

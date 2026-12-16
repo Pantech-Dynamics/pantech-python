@@ -248,7 +248,8 @@ def test_error_code_sets_cover_the_contract() -> None:
     assert "DOMAIN_ZONE_MISMATCH" in pantech.DOMAIN_ERROR_CODES
     assert len(pantech.DNS_ERROR_CODES) == 17
     assert "DOMAIN_ORDER_NOT_AWAITING_PAYMENT" in pantech.DOMAIN_ERROR_CODES
-    assert len(pantech.DOMAIN_ERROR_CODES) == 14
+    assert "DOMAIN_PRIVACY_PAYMENT_REQUIRED" in pantech.DOMAIN_ERROR_CODES
+    assert len(pantech.DOMAIN_ERROR_CODES) == 16
 
 
 def test_wait_for_order_raises_payment_required_with_the_url(make_client) -> None:  # type: ignore[no-untyped-def]
@@ -312,3 +313,21 @@ def test_privacy_always_on_refusal_names_the_field(make_client) -> None:  # type
     with pytest.raises(pantech.ValidationError) as info:
         make_client(rec).domains.update("dom_1", privacy=False)
     assert info.value.errors[0]["code"] == "PRIVACY_ALWAYS_ON"
+
+
+def test_enable_privacy_answers_the_order_or_none(make_client) -> None:  # type: ignore[no-untyped-def]
+    paid = order("pending", kind="privacy", amount_minor=900000, currency="NGN", privacy=True, privacy_minor=900000)
+    rec = Recorder(
+        json_response(202, {"domain": domain("active"), "order": paid}),
+        json_response(202, {"domain": domain("active"), "order": None}),
+    )
+    client = make_client(rec)
+    out = client.domains.enable_privacy("dom_1", idempotency_key="privacy-1")
+    assert out["order"] is not None
+    assert out["order"]["kind"] == "privacy"
+    assert out["order"]["privacy_minor"] == 900000
+    req = rec.requests[0]
+    assert (req.method, req.url.path) == ("POST", "/public/v1/domains/dom_1/privacy")
+    assert req.headers["idempotency-key"] == "privacy-1"
+    assert client.domains.enable_privacy("dom_1")["order"] is None
+    assert "DOMAIN_PRIVACY_PAYMENT_REQUIRED" in pantech.DOMAIN_ERROR_CODES

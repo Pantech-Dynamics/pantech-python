@@ -597,6 +597,14 @@ except pantech.PaymentRequiredError as err:
     # Or, after saving a new card or adding credit: client.domains.orders.retry_payment(result["order"]["id"])
 ```
 
+Privacy (ID protection) is on by default. Where a TLD's `privacy_minor` is above 0 it is priced on
+its own: it adds `privacy_minor` for each year to a registration, transfer or renewal placed with it
+(the order's `privacy_minor` is that part); pass `privacy=False` to leave it out. Turn it off with
+`client.domains.update(domain_id, privacy=False)` (free; not charged at the next renewal) and back on
+with `client.domains.enable_privacy(domain_id)`, which places a `privacy` order for one year, paid
+from your credit before privacy is turned on (`order` is `None` where it is free). `privacy_minor`
+0 means privacy adds nothing: free, always on, or included in the price.
+
 Prices are before VAT. A TLD whose offer has `privacy_always_on: true` (the `.ng` family) has
 privacy protection that cannot be turned off: asking for `privacy=False` is a `422` naming field
 `privacy` with code `PRIVACY_ALWAYS_ON`. `.ng` contacts need `state` and `postal_code`, and

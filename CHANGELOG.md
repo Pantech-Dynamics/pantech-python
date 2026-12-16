@@ -6,6 +6,15 @@ All notable changes to the `pantech` package. The newest version heading
 
 ## Unreleased
 
+## 0.15.0 (2026-12-16)
+
+- Domain privacy priced on its own: TLD offers carry `privacy_minor` (privacy per year; 0 when it adds nothing),
+  orders carry `privacy` and `privacy_minor` (the part of the amount for privacy), and the order kind `privacy`.
+- `client.domains.enable_privacy(domain_id)` (`POST /domains/{domain_id}/privacy`): turns privacy on, placing a paid
+  privacy order for one year where it costs money (`order` is `None` where it is free). Type `DomainPrivacyChange`.
+- `DOMAIN_ERROR_CODES` gains `DOMAIN_PRIVACY_PAYMENT_REQUIRED` (turning privacy on through `update` where it is
+  charged) and `DOMAIN_PRIVACY_NOT_SOLD`.
+
 ## 0.14.0 (2026-12-06)
 
 - Goals: `client.goals.list()`, `create`, `draft` (one sentence into a goal to confirm; it creates nothing, sends no

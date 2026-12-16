@@ -175,6 +175,7 @@ __all__ = [
     "DomainList",
     "DomainOrder",
     "DomainOrderList",
+    "DomainPrivacyChange",
     "DomainSearchResult",
     "DomainSearchResultList",
     "DomainSearchResultPrice",
@@ -5772,6 +5773,12 @@ class _TLDOfferRequired(TypedDict):
 class TLDOffer(_TLDOfferRequired, total=False):
     """One TLD on sale, priced per year."""
 
+    # Privacy (ID protection, which hides the registrant's details from public lookups) per
+    # year, in minor units, added for each year of a registration, transfer or renewal placed
+    # with privacy, and charged for one year when privacy is turned on later. 0 when privacy
+    # adds nothing: it is free, always on (`privacy_always_on`), or already included in the
+    # prices above.
+    privacy_minor: int
     # The TLD's registry hides every registrant's contact details itself, so privacy is always
     # on for its domains and cannot be turned off (asking to turn it off is 422
     # VALIDATION_FAILED on `privacy`, code PRIVACY_ALWAYS_ON).
@@ -5796,6 +5803,9 @@ class _DomainSearchResultPriceRequired(TypedDict):
 class DomainSearchResultPrice(_DomainSearchResultPriceRequired, total=False):
     """Its TLD's price; null when the TLD is not sold."""
 
+    # Privacy (ID protection) per year, added to an order placed with privacy; 0 when it adds
+    # nothing.
+    privacy_minor: int
     privacy_always_on: bool
 
 
@@ -5833,6 +5843,9 @@ class _DomainTransferCheckPriceRequired(TypedDict):
 class DomainTransferCheckPrice(_DomainTransferCheckPriceRequired, total=False):
     """Its TLD's price; null when the TLD is not sold."""
 
+    # Privacy (ID protection) per year, added to an order placed with privacy; 0 when it adds
+    # nothing.
+    privacy_minor: int
     privacy_always_on: bool
 
 
@@ -5895,10 +5908,16 @@ class DomainOrder(TypedDict):
     id: str
     domain_id: str
     domain_name: str
-    kind: Literal["register", "renew", "transfer"]
+    # `privacy` turns privacy on for a domain you hold: one year of the TLD's `privacy_minor`.
+    kind: Literal["register", "renew", "transfer", "privacy"]
     years: int
-    # The price before VAT, in minor units.
+    # The price before VAT, in minor units, privacy included (`privacy_minor`).
     amount_minor: int
+    # Whether the order buys privacy (ID protection) with the domain.
+    privacy: bool
+    # The part of `amount_minor` that pays for privacy: years x the TLD's `privacy_minor`, or 0
+    # when privacy is free, included or not ordered.
+    privacy_minor: int
     currency: Literal["NGN", "USD"]
     # `pending` → `paid` → `submitted` → `succeeded` | `failed`.
     status: Literal["pending", "awaiting_payment", "paid", "submitted", "succeeded", "failed"]
@@ -5924,6 +5943,13 @@ class DomainOrderList(TypedDict):
 class DomainWithOrder(TypedDict):
     domain: Domain
     order: DomainOrder
+
+
+class DomainPrivacyChange(TypedDict):
+    domain: Domain
+    # The privacy order placed (follow it at `GET /domain-orders/{order_id}`), or null when
+    # privacy was turned on at no charge.
+    order: Optional[DomainOrder]
 
 
 class _DomainContactRequired(TypedDict):
@@ -5962,7 +5988,7 @@ class RegisterDomainRequest(_RegisterDomainRequestRequired, total=False):
     years: int
     # Defaults to false.
     auto_renew: bool
-    # Defaults to true.
+    # Privacy (ID protection).
     privacy: bool
 
 
@@ -5979,7 +6005,7 @@ class _TransferDomainRequestRequired(TypedDict):
 class TransferDomainRequest(_TransferDomainRequestRequired, total=False):
     years: int
     auto_renew: bool
-    # Defaults to true.
+    # Privacy (ID protection).
     privacy: bool
 
 

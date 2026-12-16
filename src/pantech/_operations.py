@@ -594,6 +594,7 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
     "getDomainContact": ("GET", "/domains/{domain_id}/contact", "domains.get_contact"),
     "updateDomainContact": ("PUT", "/domains/{domain_id}/contact", "domains.update_contact"),
     "renewDomain": ("POST", "/domains/{domain_id}/renew", "domains.renew"),
+    "enableDomainPrivacy": ("POST", "/domains/{domain_id}/privacy", "domains.enable_privacy"),
     "requestDomainAuthCode": ("POST", "/domains/{domain_id}/auth-code", "domains.request_auth_code"),
     "getDomainAuthCode": ("GET", "/domains/{domain_id}/auth-code", "domains.get_auth_code"),
     "listDomainOrders": ("GET", "/domains/{domain_id}/orders", "domains.orders.list"),
