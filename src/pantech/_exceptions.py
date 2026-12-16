@@ -93,6 +93,8 @@ DomainErrorCode = Literal[
     "DOMAIN_NOT_CONFIGURABLE",
     "DOMAIN_LOCKED",
     "DOMAIN_ZONE_MISMATCH",
+    "DOMAIN_PRIVACY_PAYMENT_REQUIRED",
+    "DOMAIN_PRIVACY_NOT_SOLD",
 ]
 
 # The problem ``code``s of the container registry.
