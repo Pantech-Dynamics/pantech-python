@@ -4,6 +4,10 @@ All notable changes to the `pantech` package. The newest version heading
 (`## X.Y.Z (YYYY-MM-DD)`) is released when it reaches `main`: see
 `.github/workflows/release.yml`. Put work in progress under `## Unreleased`.
 
+## Unreleased
+
+- `storage_tier` and `provisioned_iops` are removed from `databases.create` and the database types, and `provisioned_iops` from the engine catalogue's storage: the provisioned-IOPS storage tier is no longer offered.
+
 ## 0.16.0 (2026-12-21)
 
 - Every managed database operation. On `databases`: `update` (deletion protection, tags, maintenance and backup

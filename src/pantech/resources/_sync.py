@@ -5428,8 +5428,6 @@ class DatabasesResource(DatabaseOrderWaiter):
         pool_size: Union[int, NotGiven] = NOT_GIVEN,
         storage_autoscaling_enabled: Union[bool, NotGiven] = NOT_GIVEN,
         max_storage_gb: Union[int, NotGiven] = NOT_GIVEN,
-        storage_tier: Union[Literal["gp_ssd", "provisioned_iops"], NotGiven] = NOT_GIVEN,
-        provisioned_iops: Union[int, NotGiven] = NOT_GIVEN,
         custom_port: Union[int, NotGiven] = NOT_GIVEN,
         publicly_accessible: Union[bool, NotGiven] = NOT_GIVEN,
         private_link_enabled: Union[bool, NotGiven] = NOT_GIVEN,
@@ -5504,9 +5502,6 @@ class DatabasesResource(DatabaseOrderWaiter):
           storage_autoscaling_enabled: Grow storage on its own when less than 10% of it is
               free: by 10 GB or 10%, whichever is more, up to `max_storage_gb`.
           max_storage_gb: The most storage autoscaling grows to, in GB.
-          storage_tier: Storage performance.
-          provisioned_iops: Read and write operations a second the data disk allows, with
-              `storage_tier` `provisioned_iops`: one of the zone's amounts.
           custom_port: Port the database listens on, instead of the engine's own (5432 or
               3306).
           publicly_accessible: Make the database reachable from the internet at
@@ -5563,8 +5558,6 @@ class DatabasesResource(DatabaseOrderWaiter):
                         "pool_size": pool_size,
                         "storage_autoscaling_enabled": storage_autoscaling_enabled,
                         "max_storage_gb": max_storage_gb,
-                        "storage_tier": storage_tier,
-                        "provisioned_iops": provisioned_iops,
                         "custom_port": custom_port,
                         "publicly_accessible": publicly_accessible,
                         "private_link_enabled": private_link_enabled,

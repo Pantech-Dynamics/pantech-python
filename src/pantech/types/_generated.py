@@ -2506,11 +2506,6 @@ class CreateDatabaseRequest(_CreateDatabaseRequestRequired, total=False):
     storage_autoscaling_enabled: bool
     # The most storage autoscaling grows to, in GB.
     max_storage_gb: int
-    # Storage performance.
-    storage_tier: Literal["gp_ssd", "provisioned_iops"]
-    # Read and write operations a second the data disk allows, with `storage_tier`
-    # `provisioned_iops`: one of the zone's amounts.
-    provisioned_iops: int
     # Port the database listens on, instead of the engine's own (5432 or 3306).
     custom_port: int
     # Make the database reachable from the internet at `public_endpoint`, from the addresses its
@@ -2618,10 +2613,6 @@ class _DatabaseRequired(TypedDict):
     storage_autoscaling_enabled: bool
     # Upper limit in GB for automatic storage growth, or null.
     max_storage_gb: Optional[int]
-    # Storage performance tier (gp_ssd or provisioned_iops).
-    storage_tier: str
-    # Provisioned IOPS for provisioned_iops storage tier, or null.
-    provisioned_iops: Optional[int]
     # Custom engine TCP port if overridden, or null.
     custom_port: Optional[int]
     # Whether the database is to be reachable from the internet.
@@ -2783,9 +2774,6 @@ class DatabaseEngineStorageItem(TypedDict):
     max_gb: int
     # Above the base size (the minimum), `storage_gb` must be a multiple of this.
     step_gb: int
-    # The amounts a new database here may have as `provisioned_iops`, with `storage_tier`
-    # `provisioned_iops`; `[]` when the zone does not offer it.
-    provisioned_iops: List[int]
     # Price of one GB of data disk for a 730-hour month, in minor units of `currency`; null when
     # it could not be priced.
     price_per_gb_month_minor: Optional[int]
