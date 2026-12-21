@@ -74,6 +74,7 @@ __all__ = [
     "CompleteBucketMultipartUploadBody",
     "CompleteBucketMultipartUploadBodyPartsItem",
     "CompleteBucketMultipartUploadResponse",
+    "ConfigureDatabasePoolingBody",
     "ConfigureKubernetesEndpointAccessRequest",
     "CopyAccess",
     "CopyAccessBucket",
@@ -93,7 +94,13 @@ __all__ = [
     "CreateCreditPurchaseRequest",
     "CreateDNSRecordRequest",
     "CreateDNSZoneRequest",
+    "CreateDatabaseBlueGreenBody",
+    "CreateDatabaseEncryptionKeyBody",
+    "CreateDatabaseParameterGroupBody",
+    "CreateDatabasePrivateEndpointBody",
+    "CreateDatabaseReplicaBody",
     "CreateDatabaseRequest",
+    "CreateDatabaseUserBody",
     "CreateFirewallRuleRequest",
     "CreateFunctionKeyRequest",
     "CreateFunctionRequest",
@@ -105,6 +112,7 @@ __all__ = [
     "CreateKubernetesClusterRequest",
     "CreateKubernetesNodePoolRequest",
     "CreateLoadBalancerRequest",
+    "CreateLogicalDatabaseBody",
     "CreateMigrationRequest",
     "CreateNetworkRequest",
     "CreateObjectStorageKeyRequest",
@@ -138,7 +146,11 @@ __all__ = [
     "Database",
     "DatabaseAccessRule",
     "DatabaseAccessRuleRequest",
+    "DatabaseAlertRule",
+    "DatabaseAlertRuleSaved",
+    "DatabaseBlueGreenDeployment",
     "DatabaseEffectiveAccessRule",
+    "DatabaseEncryptionKey",
     "DatabaseEngine",
     "DatabaseEngineList",
     "DatabaseEngineStorageItem",
@@ -157,7 +169,10 @@ __all__ = [
     "DatabaseOrder",
     "DatabaseOrderAccepted",
     "DatabaseOrderList",
+    "DatabaseParameterGroup",
     "DatabasePasswordAccepted",
+    "DatabasePrivateEndpoint",
+    "DatabaseReplicaAccepted",
     "DeleteBucketObjectsBody",
     "DeleteBucketObjectsBodyItemsItem",
     "DeleteBucketObjectsResponse",
@@ -227,6 +242,11 @@ __all__ = [
     "GetBucketStatsResponse",
     "GetBucketTagsResponse",
     "GetBucketTagsResponseTagsItem",
+    "GetDatabaseInsightsResponse",
+    "GetDatabaseInsightsResponseQueriesItem",
+    "GetDatabaseLogsResponse",
+    "GetDatabaseMetricsResponse",
+    "GetDatabaseRecommendationsResponse",
     "GetKubernetesLiveManifestsResponse",
     "GetKubernetesWorkloadsResponse",
     "GetKubernetesWorkloadsResponsePodsItem",
@@ -320,6 +340,15 @@ __all__ = [
     "ListBucketMultipartUploadsResponseUploadsItem",
     "ListBucketNotificationsResponse",
     "ListBucketSharesResponse",
+    "ListDatabaseAlertsResponse",
+    "ListDatabaseBlueGreenResponse",
+    "ListDatabaseEncryptionKeysResponse",
+    "ListDatabaseExportsResponse",
+    "ListDatabaseExportsResponseExportsItem",
+    "ListDatabaseMaintenanceResponse",
+    "ListDatabaseParameterGroupsResponse",
+    "ListDatabasePrivateEndpointsResponse",
+    "ListDatabaseReplicasResponse",
     "ListKubernetesClusterNodesResponse",
     "ListKubernetesClusterNodesResponseNodesItem",
     "ListSharedBucketsResponse",
@@ -353,6 +382,8 @@ __all__ = [
     "MigrationSummary",
     "MigrationTerraform",
     "MigrationTerraformFilesItem",
+    "MintDatabaseIAMTokenBody",
+    "MintDatabaseIAMTokenResponse",
     "MonthlyQuote",
     "Network",
     "NetworkList",
@@ -437,6 +468,7 @@ __all__ = [
     "ReplaceDatabaseAccessRulesRequest",
     "ReplaceSecurityGroupRulesRequest",
     "RequestCertificateRequest",
+    "ResizeDatabaseBody",
     "ResizeDatabaseStorageRequest",
     "ResizeKubernetesClusterPlanRequest",
     "ResizeRequest",
@@ -504,6 +536,9 @@ __all__ = [
     "UpdateCloudConnectionRequest",
     "UpdateDNSRecordRequest",
     "UpdateDNSZoneRequest",
+    "UpdateDatabaseBody",
+    "UpdateDatabaseExtensionsBody",
+    "UpdateDatabaseParameterGroupBody",
     "UpdateDomainContactRequest",
     "UpdateDomainRequest",
     "UpdateFunctionRequest",
@@ -518,10 +553,12 @@ __all__ = [
     "UpdateRegistryRepositoryRequest",
     "UpdateWebhookRequest",
     "UpdatedBucket",
+    "UpgradeDatabaseMajorVersionBody",
     "UpgradeKubernetesClusterRequest",
     "UpgradeKubernetesNetworkRequest",
     "UploadBucketMultipartPartResponse",
     "UploadBucketObjectResponse",
+    "UpsertDatabaseAlertBody",
     "UsageByResource",
     "UsageByResourceDataItem",
     "UsageSummary",
@@ -1035,6 +1072,54 @@ class CreateRegistryTokenRequest(_CreateRegistryTokenRequestRequired, total=Fals
     repositories: List[str]
     # When it stops working (RFC 3339), at most 10 years away; left out for never.
     expires_at: str
+
+
+class DatabaseEncryptionKey(TypedDict):
+    # ek_…
+    id: str
+    name: str
+    # Databases can start with the key only while it is `active`.
+    status: Literal["creating", "active", "disabling", "disabled", "enabling", "deleting", "deleted"]
+    created_at: str
+    updated_at: str
+
+
+class DatabasePrivateEndpoint(TypedDict):
+    # dbpe_…
+    id: str
+    database_id: str
+    subnet_id: str
+    status: Literal["creating", "active", "failed", "deleting", "deleted"]
+    # The name applications in that VPC connect to.
+    hostname: Optional[str]
+    # Its address in the subnet.
+    private_ip: Optional[str]
+    created_at: str
+    updated_at: str
+
+
+class _DatabaseBlueGreenDeploymentRequired(TypedDict):
+    id: str
+    source_database_id: str
+    target_engine_version: str
+    # `provisioning` while the green is built; `available` once it can be switched in;
+    # `switched_over` once the database runs on it, with the old server kept until
+    # `retained_until`; `completed` once the old server is deleted; `cancelled`; or `failed` if
+    # the green could not be built.
+    status: Literal["provisioning", "available", "switching_over", "switched_over", "completed", "cancelled", "failed"]
+    created_at: str
+
+
+class DatabaseBlueGreenDeployment(_DatabaseBlueGreenDeploymentRequired, total=False):
+    target_database_id: Optional[str]
+    target_plan_id: Optional[str]
+    target_parameter_group_id: Optional[str]
+    # The green's own hostname, to test it on before the switchover.
+    green_hostname: Optional[str]
+    switchover_at: Optional[str]
+    # When the old server is deleted, after a switchover.
+    retained_until: Optional[str]
+    failure_code: Optional[str]
 
 
 class Accepted(TypedDict):
@@ -2367,9 +2452,214 @@ class CreateDatabaseRequest(_CreateDatabaseRequestRequired, total=False):
     storage_gb: int
     # Start the new database from this snapshot of one of your databases, instead of empty.
     source_snapshot_id: str
+    # Preferred weekly maintenance day (0=Sunday .. 6=Saturday).
+    maintenance_window_day: int
+    # Preferred weekly maintenance hour in UTC (0-23).
+    maintenance_window_hour_utc: int
+    # Apply engine updates (same major version) on their own during the weekly maintenance
+    # window, which restarts the engine for a moment.
+    auto_minor_version_upgrade: bool
+    # Hour (UTC, 0-23) at which the daily automated backup starts.
+    backup_window_hour_utc: int
+    # Days of daily automated backups to keep (1-35); 0 turns automated backups off.
+    backup_retention_days: int
+    # Archive the transaction log continuously so the database can be copied as it was at any
+    # second in its restore window.
+    pitr_enabled: bool
+    # Build this database as a copy of one of your databases (db_...) as it was at
+    # restore_target_time.
+    restore_from_database_id: str
+    # The second (RFC 3339) to copy restore_from_database_id at: between its
+    # earliest_restorable_time and latest_restorable_time.
+    restore_target_time: str
+    # Encrypt the data disk at rest.
+    encrypted: bool
+    # Encrypt with your own key (`ek_…`, from `GET /public/v1/database-encryption-keys`) instead
+    # of one Pantech manages.
+    kms_key_id: str
+    # A database to create on the server: 1 to 63 lowercase letters, digits or underscores,
+    # starting with a letter.
+    initial_database_name: str
+    # Character set of new databases.
+    charset: str
+    # Sort order of new databases.
+    collation: str
+    # Time zone sessions start in: `UTC` (the default) or a region's, such as `Africa/Lagos`.
+    timezone: str
+    # Primary database id when creating a read replica.
+    primary_database_id: str
+    # For a read replica: how long after its primary it applies each change, in seconds, up to
+    # 24 hours.
+    replication_delay_seconds: int
+    # Keep a standby copy on another server host in the same zone to fail over to (`POST
+    # /public/v1/databases/{database_id}/failover`).
+    ha_enabled: bool
+    # Create the database with connection pooling on, as `PUT
+    # /public/v1/databases/{database_id}/pooling` turns it on later.
+    pooling_enabled: bool
+    # Connection pooling mode.
+    pool_mode: Literal["transaction", "session"]
+    # Default server connection pool size.
+    pool_size: int
+    # Grow storage on its own when less than 10% of it is free: by 10 GB or 10%, whichever is
+    # more, up to `max_storage_gb`.
+    storage_autoscaling_enabled: bool
+    # The most storage autoscaling grows to, in GB.
+    max_storage_gb: int
+    # Storage performance.
+    storage_tier: Literal["gp_ssd", "provisioned_iops"]
+    # Read and write operations a second the data disk allows, with `storage_tier`
+    # `provisioned_iops`: one of the zone's amounts.
+    provisioned_iops: int
+    # Port the database listens on, instead of the engine's own (5432 or 3306).
+    custom_port: int
+    # Make the database reachable from the internet at `public_endpoint`, from the addresses its
+    # access rules allow.
+    publicly_accessible: bool
+    # Read-only: leave it out.
+    private_link_enabled: bool
+    # Optional parameter group id (dbpg_...) to attach.
+    parameter_group_id: str
+    # Record query insights.
+    performance_insights_enabled: bool
+    # How many days query insights are kept.
+    performance_insights_retention_days: int
+    # Record activity in an audit log, read with `GET
+    # /public/v1/databases/{database_id}/logs?type=audit`.
+    audit_logging_enabled: bool
+    # Allow 15-minute logins from `POST /databases/{database_id}/iam-token`.
+    iam_auth_enabled: bool
+    # Optional secondary region for cross-region backup replication.
+    backup_replication_region: str
+    # Stop the database after this many minutes with no connections: 15 to 10080, or 0 (the
+    # default) to leave it running.
+    auto_pause_minutes: int
 
 
 class _DatabaseRequired(TypedDict):
+    # When true, deletion requests are refused until deletion protection is disabled.
+    deletion_protection: bool
+    # Customer-defined key-value tags (at most 20 pairs).
+    tags: Dict[str, str]
+    # Total data-volume filesystem capacity in bytes, or null until first observed.
+    disk_total_bytes: Optional[int]
+    # Used data-volume filesystem space in bytes, or null until first observed.
+    disk_used_bytes: Optional[int]
+    # Available data-volume filesystem space in bytes, or null until first observed.
+    disk_avail_bytes: Optional[int]
+    # Data-volume filesystem usage percentage (0-100), or null until first observed.
+    disk_used_percent: Optional[int]
+    # Timestamp of the latest disk fullness observation, or null until first observed.
+    disk_metrics_updated_at: Optional[str]
+    # Target plan id while a vertical compute resize is in flight, or null when idle.
+    pending_plan_id: Optional[str]
+    # Expiry timestamp of the active TLS server certificate, or null when TLS is not enforced.
+    tls_certificate_not_after: Optional[str]
+    # Weekly maintenance day (0=Sunday .. 6=Saturday).
+    maintenance_window_day: int
+    # Weekly maintenance hour in UTC (0-23).
+    maintenance_window_hour_utc: int
+    # Whether engine updates (same major version) apply on their own during the weekly
+    # maintenance window.
+    auto_minor_version_upgrade: bool
+    # Hour (UTC, 0-23) at which the daily automated backup starts.
+    backup_window_hour_utc: int
+    # Days of daily automated backups kept (0-35). 0 means automated backups are off.
+    backup_retention_days: int
+    # Whether the transaction log is archived for point-in-time copies.
+    pitr_enabled: bool
+    # The earliest time a point-in-time copy can be made at: when the oldest backup since the
+    # archive began finished.
+    earliest_restorable_time: Optional[str]
+    # The latest time a point-in-time copy can be made at, usually within 5 to 10 minutes of
+    # now.
+    latest_restorable_time: Optional[str]
+    # Whether the data disk is encrypted at rest.
+    encrypted: bool
+    # Your own encryption key (`ek_…`) the disk is encrypted with, or null when Pantech manages
+    # the key.
+    kms_key_id: Optional[str]
+    # Initial logical database name.
+    initial_database_name: Optional[str]
+    # Configured initial character set, or null.
+    charset: Optional[str]
+    # Configured initial collation, or null.
+    collation: Optional[str]
+    # Configured default timezone, or null.
+    timezone: Optional[str]
+    # Latest observed engine-level metrics JSON payload, or null.
+    engine_metrics_json: Optional[str]
+    # Primary database id when this database is a read replica, or null.
+    primary_database_id: Optional[str]
+    # `replica` for a read replica, else `standalone`.
+    replica_role: str
+    # Observed replication lag in milliseconds for replicas, or null.
+    replication_lag_ms: Optional[int]
+    # For a delayed read replica, how many seconds after its primary it applies each change;
+    # else 0.
+    replication_delay_seconds: int
+    # Whether the database keeps a standby copy on another server in the same zone.
+    ha_enabled: bool
+    # Zone of the standby (the database's own zone, on another server host), or null when the
+    # database has none.
+    standby_zone_id: Optional[str]
+    # Timestamp of the most recent failover, or null.
+    last_failover_at: Optional[str]
+    # Whether connection pooling was asked for.
+    pooling_enabled: bool
+    # Connection pooling mode: `transaction` or `session`.
+    pool_mode: str
+    # Server connections the pooler keeps per database and login.
+    pool_size: int
+    # The pooler's port (`6432` PostgreSQL, `6033` MySQL and MariaDB) while it runs, at the
+    # database's own hostname; null while it does not.
+    pooled_port: Optional[int]
+    # Always null: the pooler runs at the database's own hostname, on `pooled_port`.
+    pooled_hostname: Optional[str]
+    # Whether storage grows on its own when less than 10% of it is free.
+    storage_autoscaling_enabled: bool
+    # Upper limit in GB for automatic storage growth, or null.
+    max_storage_gb: Optional[int]
+    # Storage performance tier (gp_ssd or provisioned_iops).
+    storage_tier: str
+    # Provisioned IOPS for provisioned_iops storage tier, or null.
+    provisioned_iops: Optional[int]
+    # Custom engine TCP port if overridden, or null.
+    custom_port: Optional[int]
+    # Whether the database is to be reachable from the internet.
+    publicly_accessible: bool
+    # The hostname to connect to from the internet, on the same port, or null while public
+    # access is off or being set up (about a minute).
+    public_endpoint: Optional[str]
+    # Whether the database has a private endpoint in another VPC, or had one.
+    private_link_enabled: bool
+    # Attached parameter group id, or null.
+    parameter_group_id: Optional[str]
+    # Whether the database runs the attached group's current parameters: pending (applied within
+    # minutes of attaching or editing the group), applied, or failed (the database refused them
+    # and kept its previous parameters).
+    parameter_group_status: Optional[str]
+    # Why the parameters were not applied when parameter_group_status is failed, for example
+    # INVALID_PARAMETER or PARAMETER_GROUP_ENGINE_MISMATCH; otherwise null.
+    parameter_group_error: Optional[str]
+    # True when static parameter changes require a reboot to take effect.
+    pending_reboot: bool
+    # Managed extensions enabled on this database.
+    enabled_extensions: List[str]
+    # Whether query insights are recorded.
+    performance_insights_enabled: bool
+    # How many days query insights are kept.
+    performance_insights_retention_days: int
+    # Whether engine audit logging is enabled.
+    audit_logging_enabled: bool
+    # Whether 15-minute logins (`POST /databases/{database_id}/iam-token`) are allowed.
+    iam_auth_enabled: bool
+    # Secondary region for cross-region backup replication, or null.
+    backup_replication_region: Optional[str]
+    # Pause the database after this many minutes with no connections; 0 never does.
+    auto_pause_minutes: int
+    # When the database was paused because nobody was connected (`auto_pause_minutes`), or null.
+    paused_at: Optional[str]
     # The admin login to connect as: the one chosen at create, or `dbadmin`.
     admin_username: str
     # Your security groups attached to the database, in the order attached (at most 5).
@@ -2497,6 +2787,9 @@ class DatabaseEngineStorageItem(TypedDict):
     max_gb: int
     # Above the base size (the minimum), `storage_gb` must be a multiple of this.
     step_gb: int
+    # The amounts a new database here may have as `provisioned_iops`, with `storage_tier`
+    # `provisioned_iops`; `[]` when the zone does not offer it.
+    provisioned_iops: List[int]
     # Price of one GB of data disk for a 730-hour month, in minor units of `currency`; null when
     # it could not be priced.
     price_per_gb_month_minor: Optional[int]
@@ -2511,11 +2804,89 @@ class DatabaseEngine(TypedDict):
     display_name: str
     # The port its databases listen on: 5432 or 3306.
     port: int
+    # Whether a new database of this engine can be created with `encrypted: true`.
+    encryption_available: bool
+    # Whether a database of this engine can be restored from a snapshot or copied at a point in
+    # time (`source_snapshot_id` or `restore_from_database_id` in *Create a database*).
+    restore_available: bool
     # Version lines offered for new databases, long-term-support lines only.
     versions: List[DatabaseEngineVersionsItem]
     # The data disk sizes a new database of this engine may have, per zone: use them for
     # `storage_gb` in *Create a database* and *Grow a database's storage*.
     storage: List[DatabaseEngineStorageItem]
+
+
+class _DatabaseReplicaAcceptedRequired(TypedDict):
+    # The replica's id.
+    resource_id: str
+    # The order's status (see `DatabaseOrder.status`), or the operation's when there is no
+    # order.
+    status: str
+    # The operation building the replica; null until an order is paid.
+    operation_id: Optional[str]
+    # As for a new database: true only when a password was generated and is in `password`.
+    password_returned: bool
+
+
+class DatabaseReplicaAccepted(_DatabaseReplicaAcceptedRequired, total=False):
+    """Returned with `202 Accepted` by `POST /public/v1/databases/{database_id}/replicas`."""
+
+    # The order that pays for the replica, when it has one.
+    order_id: str
+    # The replica's id.
+    database_id: str
+    failure_code: Optional[str]
+    # The order's initial payment, in minor units (kobo or cents).
+    amount_minor: int
+    currency: Literal["NGN", "USD"]
+    admin_username: str
+    password: Optional[str]
+
+
+class DatabaseAlertRuleSaved(TypedDict):
+    """The rule as saved. Read the alerts list for its state (`firing`, `last_value`)."""
+
+    # The rule's id, `dba_…`.
+    id: str
+    database_id: str
+    metric: Literal["disk_used_percent", "cpu_percent", "connections_percent"]
+    # The percentage the rule fires at.
+    threshold: int
+    enabled: bool
+
+
+class DatabaseParameterGroup(TypedDict):
+    # The group's id.
+    id: str
+    name: str
+    engine: Literal["postgresql", "mysql", "mariadb"]
+    # The engine version line it is for, e.g. `18` or `8.4`.
+    version: str
+    description: str
+    # Engine settings by name.
+    parameters: Dict[str, str]
+    created_at: str
+    updated_at: str
+
+
+class DatabaseAlertRule(TypedDict):
+    # The rule's id, `dba_…`.
+    id: str
+    database_id: str
+    metric: Literal["disk_used_percent", "cpu_percent", "connections_percent"]
+    # The percentage the rule fires at.
+    threshold: int
+    enabled: bool
+    # Whether the alert is on now.
+    firing: bool
+    # What the last check read, as a percentage.
+    last_value: Optional[int]
+    # When the rule was last checked.
+    last_evaluated_at: Optional[str]
+    # When the rule last fired.
+    last_triggered_at: Optional[str]
+    created_at: str
+    updated_at: str
 
 
 class DatabaseEngineList(TypedDict):
@@ -6436,6 +6807,260 @@ class RevokeCertificateRequest(TypedDict, total=False):
     reason: Literal["unspecified", "key_compromise"]
 
 
+class UpdateDatabaseBody(TypedDict, total=False):
+    name: str
+    deletion_protection: bool
+    tags: Dict[str, str]
+    # Day of the weekly maintenance window, 0 (Sunday) to 6, in UTC.
+    maintenance_window_day: int
+    # Hour the weekly maintenance window starts, in UTC.
+    maintenance_window_hour_utc: int
+    # Apply engine minor updates automatically in the maintenance window.
+    auto_minor_version_upgrade: bool
+    # Hour the daily automated backup is taken, in UTC.
+    backup_window_hour_utc: int
+    # Days automated daily backups are kept; 0 turns them off.
+    backup_retention_days: int
+    # Grow storage on its own when less than 10% of it is free.
+    storage_autoscaling_enabled: bool
+    # The most storage autoscaling grows to, in GB.
+    max_storage_gb: int
+    # Parameter group (dbpg_...) to attach.
+    parameter_group_id: str
+    performance_insights_enabled: bool
+    performance_insights_retention_days: int
+    # Point-in-time recovery.
+    pitr_enabled: bool
+    # Allow 15-minute logins from `POST /public/v1/databases/{database_id}/iam-token`.
+    iam_auth_enabled: bool
+    # Record activity in the audit log (`GET
+    # /public/v1/databases/{database_id}/logs?type=audit`).
+    audit_logging_enabled: bool
+    # Stop the database after this many minutes with no connections: 15 to 10080, or 0 to leave
+    # it running.
+    auto_pause_minutes: int
+    # Reachable from the internet at `public_endpoint`, from the addresses its access rules
+    # allow.
+    publicly_accessible: bool
+    private_link_enabled: bool
+
+
+class ResizeDatabaseBody(TypedDict):
+    plan_slug: str
+
+
+class _GetDatabaseMetricsResponseRequired(TypedDict):
+    interval: str
+    available: bool
+    points: Optional[List[Dict[str, Any]]]
+    disk_total_bytes: Optional[int]
+    disk_used_bytes: Optional[int]
+    disk_avail_bytes: Optional[int]
+    disk_used_percent: Optional[int]
+    disk_metrics_updated_at: Optional[str]
+
+
+class GetDatabaseMetricsResponse(_GetDatabaseMetricsResponseRequired, total=False):
+    sampled_at: Optional[str]
+
+
+class ListDatabaseMaintenanceResponse(TypedDict):
+    events: List[Dict[str, Any]]
+
+
+class GetDatabaseLogsResponse(TypedDict):
+    type: str
+    lines: List[str]
+
+
+class ListDatabaseAlertsResponse(TypedDict):
+    rules: List[DatabaseAlertRule]
+
+
+class _UpsertDatabaseAlertBodyRequired(TypedDict):
+    metric: Literal["disk_used_percent", "cpu_percent", "connections_percent"]
+    threshold: int
+
+
+class UpsertDatabaseAlertBody(_UpsertDatabaseAlertBodyRequired, total=False):
+    enabled: bool
+
+
+class _CreateDatabaseUserBodyRequired(TypedDict):
+    # 1-63 lowercase letters, digits or underscores, starting with a letter.
+    username: str
+    password: str
+
+
+class CreateDatabaseUserBody(_CreateDatabaseUserBodyRequired, total=False):
+    # Optional. A logical database the new user gets all privileges on.
+    database: str
+
+
+class CreateLogicalDatabaseBody(TypedDict):
+    name: str
+
+
+class ListDatabaseReplicasResponse(TypedDict):
+    replicas: List[Database]
+
+
+class _CreateDatabaseReplicaBodyRequired(TypedDict):
+    name: str
+
+
+class CreateDatabaseReplicaBody(_CreateDatabaseReplicaBodyRequired, total=False):
+    plan_slug: str
+    # How long after its primary the replica applies each change, up to 24 hours.
+    replication_delay_seconds: int
+
+
+class _ConfigureDatabasePoolingBodyRequired(TypedDict):
+    # Run the pooler (true) or stop it (false).
+    enabled: bool
+
+
+class ConfigureDatabasePoolingBody(_ConfigureDatabasePoolingBodyRequired, total=False):
+    # Defaults to `transaction`.
+    pool_mode: Literal["transaction", "session"]
+    # Server connections per database and login.
+    pool_size: int
+
+
+class ListDatabaseEncryptionKeysResponse(TypedDict):
+    encryption_keys: List[DatabaseEncryptionKey]
+
+
+class CreateDatabaseEncryptionKeyBody(TypedDict):
+    # 1 to 128 characters.
+    name: str
+
+
+class ListDatabasePrivateEndpointsResponse(TypedDict):
+    private_endpoints: List[DatabasePrivateEndpoint]
+
+
+class CreateDatabasePrivateEndpointBody(TypedDict):
+    # An active subnet of another of your VPCs, in the database's zone.
+    subnet_id: str
+
+
+class ListDatabaseParameterGroupsResponse(TypedDict):
+    parameter_groups: List[DatabaseParameterGroup]
+
+
+class _CreateDatabaseParameterGroupBodyRequired(TypedDict):
+    name: str
+    engine: str
+    version: str
+
+
+class CreateDatabaseParameterGroupBody(_CreateDatabaseParameterGroupBodyRequired, total=False):
+    description: str
+    parameters: Dict[str, str]
+
+
+class UpdateDatabaseParameterGroupBody(TypedDict, total=False):
+    description: str
+    parameters: Dict[str, str]
+
+
+class UpdateDatabaseExtensionsBody(TypedDict):
+    extensions: List[str]
+
+
+class GetDatabaseInsightsResponseQueriesItem(TypedDict):
+    # Normalized statement text
+    query: str
+    calls: int
+    total_ms: float
+    mean_ms: float
+    rows: int
+
+
+class GetDatabaseInsightsResponse(TypedDict):
+    # Whether the engine's statement statistics are on.
+    enabled: bool
+    # Always 0. Statistics are cumulative since the engine last reset them, not kept for a
+    # period.
+    retention_days: int
+    # The statement texts of queries, in the same order.
+    top_queries: List[str]
+    queries: List[GetDatabaseInsightsResponseQueriesItem]
+
+
+class GetDatabaseRecommendationsResponse(TypedDict):
+    recommendations: List[Dict[str, Any]]
+
+
+class UpgradeDatabaseMajorVersionBody(TypedDict):
+    target_version: str
+
+
+class ListDatabaseBlueGreenResponse(TypedDict):
+    deployments: List[DatabaseBlueGreenDeployment]
+
+
+class CreateDatabaseBlueGreenBody(TypedDict, total=False):
+    # The green's plan, by slug.
+    target_plan: str
+    # The green's parameter group, for the database's engine and version.
+    target_parameter_group_id: str
+    # The green's engine version: the database's own, or a newer version of its engine that is
+    # offered in its region.
+    target_engine_version: str
+
+
+class MintDatabaseIAMTokenBody(TypedDict):
+    # The database user the login acts as: the admin login or one of the database's users.
+    database_user: str
+
+
+class MintDatabaseIAMTokenResponse(TypedDict):
+    # The user name to connect with: `pantech_iam_` and 16 letters and digits.
+    login: str
+    # The login's password.
+    token: str
+    # The database user the login acts as.
+    database_user: str
+    # When the login stops working for new connections.
+    expires_at: str
+
+
+class _ListDatabaseExportsResponseExportsItemRequired(TypedDict):
+    # dbx_…
+    id: str
+    database_id: str
+    operation_id: str
+    status: Literal["pending", "starting", "running", "succeeded", "failed"]
+    # The data's size when the export began: what is billed.
+    data_bytes: int
+    # The gzip file's size; 0 until it succeeds.
+    size_bytes: int
+    created_at: str
+
+
+class ListDatabaseExportsResponseExportsItem(_ListDatabaseExportsResponseExportsItemRequired, total=False):
+    # The file's SHA-256, hex.
+    sha256: Optional[str]
+    # Why it failed: DATABASE_EXPORT_FAILED, DATABASE_EXPORT_TOO_LARGE,
+    # DATABASE_EXPORT_INTERRUPTED, DATABASE_EXPORT_TIMED_OUT, DATABASE_EXPORT_BUSY,
+    # DATABASE_NOT_READY or DATABASE_FEATURE_NOT_AVAILABLE.
+    failure_code: Optional[str]
+    completed_at: Optional[str]
+    # When the link stops working and the file is deleted.
+    expires_at: Optional[str]
+    # A signed link to the file, while it can be downloaded.
+    download_url: Optional[str]
+    # The same link for downloading over the internet, from outside your servers on the private
+    # network.
+    internet_download_url: Optional[str]
+
+
+class ListDatabaseExportsResponse(TypedDict):
+    exports: List[ListDatabaseExportsResponseExportsItem]
+
+
 class QuoteDiskOfferingResponse(TypedDict):
     disk_offering_slug: str
     size_gb: int
@@ -6566,7 +7191,7 @@ class CreateBucketUploadFormResponse(TypedDict):
     url: str
     # Form fields to send before the file, as given.
     fields: Dict[str, str]
-    expires_at: str
+    expires_at: Optional[str]
     bucket_name: str
 
 
@@ -6942,7 +7567,7 @@ class _CreateBucketShareBodyRequired(TypedDict):
 
 class CreateBucketShareBody(_CreateBucketShareBodyRequired, total=False):
     prefixes: List[str]
-    expires_at: str
+    expires_at: Optional[str]
 
 
 class _ListBucketNotificationsResponseRequired(TypedDict):

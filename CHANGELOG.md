@@ -6,6 +6,19 @@ All notable changes to the `pantech` package. The newest version heading
 
 ## Unreleased
 
+- Every managed database operation. On `databases`: `update` (deletion protection, tags, maintenance and backup
+  windows, point-in-time restore, pooling, parameter group and the other settings), `reboot`, `resize`, `metrics`,
+  `logs`, `insights`, `recommendations`, `list_maintenance` / `apply_maintenance`, alert rules (`list_alerts`,
+  `put_alert`, `delete_alert`), logins and logical databases (`create_user`, `delete_user`,
+  `create_logical_database`, `delete_logical_database`), `set_extensions`, read replicas and standby
+  (`list_replicas`, `create_replica`, `promote`, `failover`), `set_pooling`, version upgrades and blue-green
+  deployments (`upgrade`, `list_blue_green`, `create_blue_green`, `switchover_blue_green`, `cancel_blue_green`),
+  15-minute logins (`create_temporary_login`, never retried), exports (`export`, `list_exports`) and private
+  endpoints (`list_private_endpoints`, `create_private_endpoint`, `delete_private_endpoint`).
+- `databases.parameter_groups` (`list`, `create`, `update`, `delete`) and `databases.encryption_keys` (`list`,
+  `create`, `enable`, `disable`, `delete`).
+- The `Database` and `CreateDatabaseRequest` types carry every database setting in the API.
+
 ## 0.15.0 (2026-12-16)
 
 - Domain privacy priced on its own: TLD offers carry `privacy_minor` (privacy per year; 0 when it adds nothing),
