@@ -2529,8 +2529,6 @@ class CreateDatabaseRequest(_CreateDatabaseRequestRequired, total=False):
     audit_logging_enabled: bool
     # Allow 15-minute logins from `POST /databases/{database_id}/iam-token`.
     iam_auth_enabled: bool
-    # Optional secondary region for cross-region backup replication.
-    backup_replication_region: str
     # Stop the database after this many minutes with no connections: 15 to 10080, or 0 (the
     # default) to leave it running.
     auto_pause_minutes: int
@@ -2654,8 +2652,6 @@ class _DatabaseRequired(TypedDict):
     audit_logging_enabled: bool
     # Whether 15-minute logins (`POST /databases/{database_id}/iam-token`) are allowed.
     iam_auth_enabled: bool
-    # Secondary region for cross-region backup replication, or null.
-    backup_replication_region: Optional[str]
     # Pause the database after this many minutes with no connections; 0 never does.
     auto_pause_minutes: int
     # When the database was paused because nobody was connected (`auto_pause_minutes`), or null.

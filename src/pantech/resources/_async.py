@@ -5438,7 +5438,6 @@ class AsyncDatabasesResource(AsyncDatabaseOrderWaiter):
         performance_insights_retention_days: Union[int, NotGiven] = NOT_GIVEN,
         audit_logging_enabled: Union[bool, NotGiven] = NOT_GIVEN,
         iam_auth_enabled: Union[bool, NotGiven] = NOT_GIVEN,
-        backup_replication_region: Union[str, NotGiven] = NOT_GIVEN,
         auto_pause_minutes: Union[int, NotGiven] = NOT_GIVEN,
         idempotency_key: Optional[str] = None,
         extra_headers: Optional[Headers] = None,
@@ -5520,8 +5519,6 @@ class AsyncDatabasesResource(AsyncDatabaseOrderWaiter):
               /public/v1/databases/{database_id}/logs?type=audit`.
           iam_auth_enabled: Allow 15-minute logins from `POST /databases/{database_id}/iam-
               token`.
-          backup_replication_region: Optional secondary region for cross-region backup
-              replication.
           auto_pause_minutes: Stop the database after this many minutes with no connections:
               15 to 10080, or 0 (the default) to leave it running.
         """
@@ -5576,7 +5573,6 @@ class AsyncDatabasesResource(AsyncDatabaseOrderWaiter):
                         "performance_insights_retention_days": performance_insights_retention_days,
                         "audit_logging_enabled": audit_logging_enabled,
                         "iam_auth_enabled": iam_auth_enabled,
-                        "backup_replication_region": backup_replication_region,
                         "auto_pause_minutes": auto_pause_minutes,
                     },
                     extra_body,
