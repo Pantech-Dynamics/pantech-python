@@ -7715,7 +7715,7 @@ paths:
       description: |-
         Creates a bucket. It is usable once `state` is `active`, usually within seconds; follow `operation_id` or get the bucket. Objects are reached with any S3 tool at `endpoint` using path-style addressing (`<endpoint>/<bucket>/<key>`) and an access key.
 
-        Stored data is billed per GiB-month, measured hourly; an empty bucket costs nothing. Data sent out and requests are billed too; data in, deletes and abandoned multipart uploads are free. From January 2027, a month in which you store any data costs at least ₦1,000 (US$1) for object storage, before VAT ([monthly minimum](/storage/object-storage#monthly-minimum)).
+        Stored data is billed per GiB-month, measured hourly; an empty bucket costs nothing. Data sent out and requests are billed too; data in, deletes and abandoned multipart uploads are free.
 
         **Idempotency:** a retry with the same `Idempotency-Key` returns the first bucket.
 
