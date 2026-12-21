@@ -4,7 +4,7 @@ All notable changes to the `pantech` package. The newest version heading
 (`## X.Y.Z (YYYY-MM-DD)`) is released when it reaches `main`: see
 `.github/workflows/release.yml`. Put work in progress under `## Unreleased`.
 
-## Unreleased
+## 0.16.0 (2026-12-21)
 
 - Every managed database operation. On `databases`: `update` (deletion protection, tags, maintenance and backup
   windows, point-in-time restore, pooling, parameter group and the other settings), `reboot`, `resize`, `metrics`,
