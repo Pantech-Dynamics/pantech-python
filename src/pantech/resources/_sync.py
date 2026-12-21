@@ -62,6 +62,9 @@ from ..types._generated import (
     CreditPurchase,
     Database,
     DatabaseAccessRuleRequest,
+    DatabaseAlertRuleSaved,
+    DatabaseBlueGreenDeployment,
+    DatabaseEncryptionKey,
     DatabaseEngine,
     DatabaseEngineList,
     DatabaseImport,
@@ -70,7 +73,10 @@ from ..types._generated import (
     DatabaseOrder,
     DatabaseOrderAccepted,
     DatabaseOrderList,
+    DatabaseParameterGroup,
     DatabasePasswordAccepted,
+    DatabasePrivateEndpoint,
+    DatabaseReplicaAccepted,
     DeleteBucketObjectsBodyItemsItem,
     DeleteBucketObjectsResponse,
     DeployFunctionRequestSource,
@@ -125,6 +131,10 @@ from ..types._generated import (
     GetBucketObjectMetaResponse,
     GetBucketStatsResponse,
     GetBucketTagsResponse,
+    GetDatabaseInsightsResponse,
+    GetDatabaseLogsResponse,
+    GetDatabaseMetricsResponse,
+    GetDatabaseRecommendationsResponse,
     GetKubernetesLiveManifestsResponse,
     GetKubernetesWorkloadsResponse,
     GetObjectStorageUsageResponse,
@@ -178,6 +188,14 @@ from ..types._generated import (
     ListBucketMultipartUploadsResponse,
     ListBucketNotificationsResponse,
     ListBucketSharesResponse,
+    ListDatabaseAlertsResponse,
+    ListDatabaseBlueGreenResponse,
+    ListDatabaseEncryptionKeysResponse,
+    ListDatabaseExportsResponse,
+    ListDatabaseMaintenanceResponse,
+    ListDatabaseParameterGroupsResponse,
+    ListDatabasePrivateEndpointsResponse,
+    ListDatabaseReplicasResponse,
     ListKubernetesClusterNodesResponse,
     ListSharedBucketsResponse,
     LoadBalancer,
@@ -190,6 +208,7 @@ from ..types._generated import (
     MigrationProposal,
     MigrationProposalList,
     MigrationTerraform,
+    MintDatabaseIAMTokenResponse,
     MonthlyQuote,
     Network,
     NetworkList,
@@ -5022,16 +5041,269 @@ class DatabasesOrdersResource(SyncResource):
         )
 
 
+class DatabasesEncryptionKeysResource(SyncResource):
+    """databases.encryption_keys"""
+
+    def list(
+        self,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> ListDatabaseEncryptionKeysResponse:
+        """List your encryption keys.
+
+        ``GET /database-encryption-keys``
+        """
+        return cast(
+            "ListDatabaseEncryptionKeysResponse",
+            self._client.request(
+                "GET",
+                "/database-encryption-keys",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def create(
+        self,
+        *,
+        name: str,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> DatabaseEncryptionKey:
+        """Create an encryption key.
+
+        ``POST /database-encryption-keys``
+
+        Args:
+          name: 1 to 128 characters.
+        """
+        return cast(
+            "DatabaseEncryptionKey",
+            self._client.request(
+                "POST",
+                "/database-encryption-keys",
+                query=merge_params({}, extra_query),
+                body=merge_params({"name": name}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def delete(
+        self,
+        encryption_key_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> DatabaseEncryptionKey:
+        """Delete an encryption key for good.
+
+        ``DELETE /database-encryption-keys/{encryption_key_id}``
+        """
+        return cast(
+            "DatabaseEncryptionKey",
+            self._client.request(
+                "DELETE",
+                f"/database-encryption-keys/{path_param(encryption_key_id)}",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def enable(
+        self,
+        encryption_key_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> DatabaseEncryptionKey:
+        """Enable an encryption key.
+
+        ``POST /database-encryption-keys/{encryption_key_id}/enable``
+        """
+        return cast(
+            "DatabaseEncryptionKey",
+            self._client.request(
+                "POST",
+                f"/database-encryption-keys/{path_param(encryption_key_id)}/enable",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def disable(
+        self,
+        encryption_key_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> DatabaseEncryptionKey:
+        """Disable an encryption key.
+
+        ``POST /database-encryption-keys/{encryption_key_id}/disable``
+        """
+        return cast(
+            "DatabaseEncryptionKey",
+            self._client.request(
+                "POST",
+                f"/database-encryption-keys/{path_param(encryption_key_id)}/disable",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
+class DatabasesParameterGroupsResource(SyncResource):
+    """databases.parameter_groups"""
+
+    def list(
+        self,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> ListDatabaseParameterGroupsResponse:
+        """List database parameter groups.
+
+        ``GET /database-parameter-groups``
+        """
+        return cast(
+            "ListDatabaseParameterGroupsResponse",
+            self._client.request(
+                "GET",
+                "/database-parameter-groups",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def create(
+        self,
+        *,
+        name: str,
+        engine: str,
+        version: str,
+        description: Union[str, NotGiven] = NOT_GIVEN,
+        parameters: Union[Dict[str, str], NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> DatabaseParameterGroup:
+        """Create a database parameter group.
+
+        ``POST /database-parameter-groups``
+        """
+        return cast(
+            "DatabaseParameterGroup",
+            self._client.request(
+                "POST",
+                "/database-parameter-groups",
+                query=merge_params({}, extra_query),
+                body=merge_params(
+                    {
+                        "name": name,
+                        "engine": engine,
+                        "version": version,
+                        "description": description,
+                        "parameters": parameters,
+                    },
+                    extra_body,
+                ),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def update(
+        self,
+        group_id: str,
+        *,
+        description: Union[str, NotGiven] = NOT_GIVEN,
+        parameters: Union[Dict[str, str], NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> DatabaseParameterGroup:
+        """Update a database parameter group.
+
+        ``PATCH /database-parameter-groups/{group_id}``
+        """
+        return cast(
+            "DatabaseParameterGroup",
+            self._client.request(
+                "PATCH",
+                f"/database-parameter-groups/{path_param(group_id)}",
+                query=merge_params({}, extra_query),
+                body=merge_params({"description": description, "parameters": parameters}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def delete(
+        self,
+        group_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> None:
+        """Delete a database parameter group.
+
+        ``DELETE /database-parameter-groups/{group_id}``
+        """
+        self._client.request(
+            "DELETE",
+            f"/database-parameter-groups/{path_param(group_id)}",
+            query=merge_params({}, extra_query),
+            idempotency_key=idempotency_key,
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+        return None
+
+
 class DatabasesResource(DatabaseOrderWaiter):
     """Managed PostgreSQL, MySQL and MariaDB databases."""
 
     snapshots: DatabasesSnapshotsResource
     orders: DatabasesOrdersResource
+    encryption_keys: DatabasesEncryptionKeysResource
+    parameter_groups: DatabasesParameterGroupsResource
 
     def __init__(self, client: SyncAPIClient) -> None:
         super().__init__(client)
         self.snapshots = DatabasesSnapshotsResource(client)
         self.orders = DatabasesOrdersResource(client)
+        self.encryption_keys = DatabasesEncryptionKeysResource(client)
+        self.parameter_groups = DatabasesParameterGroupsResource(client)
 
     def list(
         self,
@@ -5134,6 +5406,40 @@ class DatabasesResource(DatabaseOrderWaiter):
         password: Union[str, NotGiven] = NOT_GIVEN,
         storage_gb: Union[int, NotGiven] = NOT_GIVEN,
         source_snapshot_id: Union[str, NotGiven] = NOT_GIVEN,
+        maintenance_window_day: Union[int, NotGiven] = NOT_GIVEN,
+        maintenance_window_hour_utc: Union[int, NotGiven] = NOT_GIVEN,
+        auto_minor_version_upgrade: Union[bool, NotGiven] = NOT_GIVEN,
+        backup_window_hour_utc: Union[int, NotGiven] = NOT_GIVEN,
+        backup_retention_days: Union[int, NotGiven] = NOT_GIVEN,
+        pitr_enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        restore_from_database_id: Union[str, NotGiven] = NOT_GIVEN,
+        restore_target_time: Union[str, NotGiven] = NOT_GIVEN,
+        encrypted: Union[bool, NotGiven] = NOT_GIVEN,
+        kms_key_id: Union[str, NotGiven] = NOT_GIVEN,
+        initial_database_name: Union[str, NotGiven] = NOT_GIVEN,
+        charset: Union[str, NotGiven] = NOT_GIVEN,
+        collation: Union[str, NotGiven] = NOT_GIVEN,
+        timezone: Union[str, NotGiven] = NOT_GIVEN,
+        primary_database_id: Union[str, NotGiven] = NOT_GIVEN,
+        replication_delay_seconds: Union[int, NotGiven] = NOT_GIVEN,
+        ha_enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        pooling_enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        pool_mode: Union[Literal["transaction", "session"], NotGiven] = NOT_GIVEN,
+        pool_size: Union[int, NotGiven] = NOT_GIVEN,
+        storage_autoscaling_enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        max_storage_gb: Union[int, NotGiven] = NOT_GIVEN,
+        storage_tier: Union[Literal["gp_ssd", "provisioned_iops"], NotGiven] = NOT_GIVEN,
+        provisioned_iops: Union[int, NotGiven] = NOT_GIVEN,
+        custom_port: Union[int, NotGiven] = NOT_GIVEN,
+        publicly_accessible: Union[bool, NotGiven] = NOT_GIVEN,
+        private_link_enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        parameter_group_id: Union[str, NotGiven] = NOT_GIVEN,
+        performance_insights_enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        performance_insights_retention_days: Union[int, NotGiven] = NOT_GIVEN,
+        audit_logging_enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        iam_auth_enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        backup_replication_region: Union[str, NotGiven] = NOT_GIVEN,
+        auto_pause_minutes: Union[int, NotGiven] = NOT_GIVEN,
         idempotency_key: Optional[str] = None,
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
@@ -5164,6 +5470,60 @@ class DatabasesResource(DatabaseOrderWaiter):
           storage_gb: Data disk size in GB.
           source_snapshot_id: Start the new database from this snapshot of one of your
               databases, instead of empty.
+          maintenance_window_day: Preferred weekly maintenance day (0=Sunday .. 6=Saturday).
+          maintenance_window_hour_utc: Preferred weekly maintenance hour in UTC (0-23).
+          auto_minor_version_upgrade: Apply engine updates (same major version) on their own
+              during the weekly maintenance window, which restarts the engine for a moment.
+          backup_window_hour_utc: Hour (UTC, 0-23) at which the daily automated backup
+              starts.
+          backup_retention_days: Days of daily automated backups to keep (1-35); 0 turns
+              automated backups off.
+          pitr_enabled: Archive the transaction log continuously so the database can be
+              copied as it was at any second in its restore window.
+          restore_from_database_id: Build this database as a copy of one of your databases
+              (db_...) as it was at restore_target_time.
+          restore_target_time: The second (RFC 3339) to copy restore_from_database_id at:
+              between its earliest_restorable_time and latest_restorable_time.
+          encrypted: Encrypt the data disk at rest.
+          kms_key_id: Encrypt with your own key (`ek_…`, from `GET /public/v1/database-
+              encryption-keys`) instead of one Pantech manages.
+          initial_database_name: A database to create on the server: 1 to 63 lowercase
+              letters, digits or underscores, starting with a letter.
+          charset: Character set of new databases.
+          collation: Sort order of new databases.
+          timezone: Time zone sessions start in: `UTC` (the default) or a region's, such as
+              `Africa/Lagos`.
+          primary_database_id: Primary database id when creating a read replica.
+          replication_delay_seconds: For a read replica: how long after its primary it
+              applies each change, in seconds, up to 24 hours.
+          ha_enabled: Keep a standby copy on another server host in the same zone to fail
+              over to (`POST /public/v1/databases/{database_id}/failover`).
+          pooling_enabled: Create the database with connection pooling on, as `PUT
+              /public/v1/databases/{database_id}/pooling` turns it on later.
+          pool_mode: Connection pooling mode.
+          pool_size: Default server connection pool size.
+          storage_autoscaling_enabled: Grow storage on its own when less than 10% of it is
+              free: by 10 GB or 10%, whichever is more, up to `max_storage_gb`.
+          max_storage_gb: The most storage autoscaling grows to, in GB.
+          storage_tier: Storage performance.
+          provisioned_iops: Read and write operations a second the data disk allows, with
+              `storage_tier` `provisioned_iops`: one of the zone's amounts.
+          custom_port: Port the database listens on, instead of the engine's own (5432 or
+              3306).
+          publicly_accessible: Make the database reachable from the internet at
+              `public_endpoint`, from the addresses its access rules allow.
+          private_link_enabled: Read-only: leave it out.
+          parameter_group_id: Optional parameter group id (dbpg_...) to attach.
+          performance_insights_enabled: Record query insights.
+          performance_insights_retention_days: How many days query insights are kept.
+          audit_logging_enabled: Record activity in an audit log, read with `GET
+              /public/v1/databases/{database_id}/logs?type=audit`.
+          iam_auth_enabled: Allow 15-minute logins from `POST /databases/{database_id}/iam-
+              token`.
+          backup_replication_region: Optional secondary region for cross-region backup
+              replication.
+          auto_pause_minutes: Stop the database after this many minutes with no connections:
+              15 to 10080, or 0 (the default) to leave it running.
         """
         return cast(
             "DatabaseOrderAccepted",
@@ -5184,6 +5544,40 @@ class DatabasesResource(DatabaseOrderWaiter):
                         "password": password,
                         "storage_gb": storage_gb,
                         "source_snapshot_id": source_snapshot_id,
+                        "maintenance_window_day": maintenance_window_day,
+                        "maintenance_window_hour_utc": maintenance_window_hour_utc,
+                        "auto_minor_version_upgrade": auto_minor_version_upgrade,
+                        "backup_window_hour_utc": backup_window_hour_utc,
+                        "backup_retention_days": backup_retention_days,
+                        "pitr_enabled": pitr_enabled,
+                        "restore_from_database_id": restore_from_database_id,
+                        "restore_target_time": restore_target_time,
+                        "encrypted": encrypted,
+                        "kms_key_id": kms_key_id,
+                        "initial_database_name": initial_database_name,
+                        "charset": charset,
+                        "collation": collation,
+                        "timezone": timezone,
+                        "primary_database_id": primary_database_id,
+                        "replication_delay_seconds": replication_delay_seconds,
+                        "ha_enabled": ha_enabled,
+                        "pooling_enabled": pooling_enabled,
+                        "pool_mode": pool_mode,
+                        "pool_size": pool_size,
+                        "storage_autoscaling_enabled": storage_autoscaling_enabled,
+                        "max_storage_gb": max_storage_gb,
+                        "storage_tier": storage_tier,
+                        "provisioned_iops": provisioned_iops,
+                        "custom_port": custom_port,
+                        "publicly_accessible": publicly_accessible,
+                        "private_link_enabled": private_link_enabled,
+                        "parameter_group_id": parameter_group_id,
+                        "performance_insights_enabled": performance_insights_enabled,
+                        "performance_insights_retention_days": performance_insights_retention_days,
+                        "audit_logging_enabled": audit_logging_enabled,
+                        "iam_auth_enabled": iam_auth_enabled,
+                        "backup_replication_region": backup_replication_region,
+                        "auto_pause_minutes": auto_pause_minutes,
                     },
                     extra_body,
                 ),
@@ -5223,6 +5617,7 @@ class DatabasesResource(DatabaseOrderWaiter):
         self,
         database_id: str,
         *,
+        final_snapshot_name: Union[str, NotGiven] = NOT_GIVEN,
         idempotency_key: Optional[str] = None,
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
@@ -5234,13 +5629,14 @@ class DatabasesResource(DatabaseOrderWaiter):
 
         Args:
           database_id: The database's id, e.g. `db_...`.
+          final_snapshot_name: Keep a last snapshot of the database under this name.
         """
         return cast(
             "Accepted",
             self._client.request(
                 "DELETE",
                 f"/databases/{path_param(database_id)}",
-                query=merge_params({}, extra_query),
+                query=merge_params({"final_snapshot_name": final_snapshot_name}, extra_query),
                 idempotency_key=idempotency_key,
                 extra_headers=extra_headers,
                 timeout=timeout,
@@ -5523,6 +5919,984 @@ class DatabasesResource(DatabaseOrderWaiter):
                     {"frequency": frequency, "retention_count": retention_count, "enabled": enabled}, extra_body
                 ),
                 idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def update(
+        self,
+        database_id: str,
+        *,
+        name: Union[str, NotGiven] = NOT_GIVEN,
+        deletion_protection: Union[bool, NotGiven] = NOT_GIVEN,
+        tags: Union[Dict[str, str], NotGiven] = NOT_GIVEN,
+        maintenance_window_day: Union[int, NotGiven] = NOT_GIVEN,
+        maintenance_window_hour_utc: Union[int, NotGiven] = NOT_GIVEN,
+        auto_minor_version_upgrade: Union[bool, NotGiven] = NOT_GIVEN,
+        backup_window_hour_utc: Union[int, NotGiven] = NOT_GIVEN,
+        backup_retention_days: Union[int, NotGiven] = NOT_GIVEN,
+        storage_autoscaling_enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        max_storage_gb: Union[int, NotGiven] = NOT_GIVEN,
+        parameter_group_id: Union[str, NotGiven] = NOT_GIVEN,
+        performance_insights_enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        performance_insights_retention_days: Union[int, NotGiven] = NOT_GIVEN,
+        pitr_enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        iam_auth_enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        audit_logging_enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        auto_pause_minutes: Union[int, NotGiven] = NOT_GIVEN,
+        publicly_accessible: Union[bool, NotGiven] = NOT_GIVEN,
+        private_link_enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Database:
+        """Update a database.
+
+        ``PATCH /databases/{database_id}``
+
+        Args:
+          database_id: The database's id, e.g. `db_...`.
+          maintenance_window_day: Day of the weekly maintenance window, 0 (Sunday) to 6, in
+              UTC.
+          maintenance_window_hour_utc: Hour the weekly maintenance window starts, in UTC.
+          auto_minor_version_upgrade: Apply engine minor updates automatically in the
+              maintenance window.
+          backup_window_hour_utc: Hour the daily automated backup is taken, in UTC.
+          backup_retention_days: Days automated daily backups are kept; 0 turns them off.
+          storage_autoscaling_enabled: Grow storage on its own when less than 10% of it is
+              free.
+          max_storage_gb: The most storage autoscaling grows to, in GB.
+          parameter_group_id: Parameter group (dbpg_...) to attach.
+          pitr_enabled: Point-in-time recovery.
+          iam_auth_enabled: Allow 15-minute logins from `POST
+              /public/v1/databases/{database_id}/iam-token`.
+          audit_logging_enabled: Record activity in the audit log (`GET
+              /public/v1/databases/{database_id}/logs?type=audit`).
+          auto_pause_minutes: Stop the database after this many minutes with no connections:
+              15 to 10080, or 0 to leave it running.
+          publicly_accessible: Reachable from the internet at `public_endpoint`, from the
+              addresses its access rules allow.
+        """
+        return cast(
+            "Database",
+            self._client.request(
+                "PATCH",
+                f"/databases/{path_param(database_id)}",
+                query=merge_params({}, extra_query),
+                body=merge_params(
+                    {
+                        "name": name,
+                        "deletion_protection": deletion_protection,
+                        "tags": tags,
+                        "maintenance_window_day": maintenance_window_day,
+                        "maintenance_window_hour_utc": maintenance_window_hour_utc,
+                        "auto_minor_version_upgrade": auto_minor_version_upgrade,
+                        "backup_window_hour_utc": backup_window_hour_utc,
+                        "backup_retention_days": backup_retention_days,
+                        "storage_autoscaling_enabled": storage_autoscaling_enabled,
+                        "max_storage_gb": max_storage_gb,
+                        "parameter_group_id": parameter_group_id,
+                        "performance_insights_enabled": performance_insights_enabled,
+                        "performance_insights_retention_days": performance_insights_retention_days,
+                        "pitr_enabled": pitr_enabled,
+                        "iam_auth_enabled": iam_auth_enabled,
+                        "audit_logging_enabled": audit_logging_enabled,
+                        "auto_pause_minutes": auto_pause_minutes,
+                        "publicly_accessible": publicly_accessible,
+                        "private_link_enabled": private_link_enabled,
+                    },
+                    extra_body,
+                ),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def reboot(
+        self,
+        database_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Reboot a database.
+
+        ``POST /databases/{database_id}/reboot``
+
+        Args:
+          database_id: The database's id, e.g. `db_...`.
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/reboot",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def resize(
+        self,
+        database_id: str,
+        *,
+        plan_slug: str,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Resize a database compute plan.
+
+        ``POST /databases/{database_id}/resize``
+
+        Args:
+          database_id: The database's id, e.g. `db_...`.
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/resize",
+                query=merge_params({}, extra_query),
+                body=merge_params({"plan_slug": plan_slug}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def metrics(
+        self,
+        database_id: str,
+        *,
+        interval: Union[Literal["1h", "24h", "7d", "30d"], NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> GetDatabaseMetricsResponse:
+        """Get database metrics.
+
+        ``GET /databases/{database_id}/metrics``
+
+        Args:
+          database_id: The database's id, e.g. `db_...`.
+        """
+        return cast(
+            "GetDatabaseMetricsResponse",
+            self._client.request(
+                "GET",
+                f"/databases/{path_param(database_id)}/metrics",
+                query=merge_params({"interval": interval}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_maintenance(
+        self,
+        database_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> ListDatabaseMaintenanceResponse:
+        """List database maintenance events.
+
+        ``GET /databases/{database_id}/maintenance``
+        """
+        return cast(
+            "ListDatabaseMaintenanceResponse",
+            self._client.request(
+                "GET",
+                f"/databases/{path_param(database_id)}/maintenance",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def apply_maintenance(
+        self,
+        database_id: str,
+        event_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Apply a pending database maintenance event.
+
+        ``POST /databases/{database_id}/maintenance/{event_id}/apply``
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/maintenance/{path_param(event_id)}/apply",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def logs(
+        self,
+        database_id: str,
+        *,
+        type: Union[Literal["error", "slow", "audit"], NotGiven] = NOT_GIVEN,
+        tail: Union[int, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> GetDatabaseLogsResponse:
+        """Get database engine logs.
+
+        ``GET /databases/{database_id}/logs``
+
+        Args:
+          type: Which log. Defaults to error.
+          tail: How many of the last lines to return.
+        """
+        return cast(
+            "GetDatabaseLogsResponse",
+            self._client.request(
+                "GET",
+                f"/databases/{path_param(database_id)}/logs",
+                query=merge_params({"type": type, "tail": tail}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_alerts(
+        self,
+        database_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> ListDatabaseAlertsResponse:
+        """List database alert rules.
+
+        ``GET /databases/{database_id}/alerts``
+        """
+        return cast(
+            "ListDatabaseAlertsResponse",
+            self._client.request(
+                "GET",
+                f"/databases/{path_param(database_id)}/alerts",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def put_alert(
+        self,
+        database_id: str,
+        *,
+        metric: Literal["disk_used_percent", "cpu_percent", "connections_percent"],
+        threshold: int,
+        enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> DatabaseAlertRuleSaved:
+        """Create or update a database alert rule.
+
+        ``POST /databases/{database_id}/alerts``
+        """
+        return cast(
+            "DatabaseAlertRuleSaved",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/alerts",
+                query=merge_params({}, extra_query),
+                body=merge_params({"metric": metric, "threshold": threshold, "enabled": enabled}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def delete_alert(
+        self,
+        database_id: str,
+        rule_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Delete a database alert rule.
+
+        ``DELETE /databases/{database_id}/alerts/{rule_id}``
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "DELETE",
+                f"/databases/{path_param(database_id)}/alerts/{path_param(rule_id)}",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def create_user(
+        self,
+        database_id: str,
+        *,
+        username: str,
+        password: str,
+        database: Union[str, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Create a managed database user.
+
+        ``POST /databases/{database_id}/users``
+
+        Args:
+          username: 1-63 lowercase letters, digits or underscores, starting with a letter.
+          database: Optional. A logical database the new user gets all privileges on.
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/users",
+                query=merge_params({}, extra_query),
+                body=merge_params({"username": username, "password": password, "database": database}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def delete_user(
+        self,
+        database_id: str,
+        username: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Delete a managed database user.
+
+        ``DELETE /databases/{database_id}/users/{username}``
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "DELETE",
+                f"/databases/{path_param(database_id)}/users/{path_param(username)}",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def create_logical_database(
+        self,
+        database_id: str,
+        *,
+        name: str,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Create a logical database.
+
+        ``POST /databases/{database_id}/logical-databases``
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/logical-databases",
+                query=merge_params({}, extra_query),
+                body=merge_params({"name": name}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def delete_logical_database(
+        self,
+        database_id: str,
+        db_name: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Delete a logical database.
+
+        ``DELETE /databases/{database_id}/logical-databases/{db_name}``
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "DELETE",
+                f"/databases/{path_param(database_id)}/logical-databases/{path_param(db_name)}",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_replicas(
+        self,
+        database_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> ListDatabaseReplicasResponse:
+        """List read replicas of a database.
+
+        ``GET /databases/{database_id}/replicas``
+        """
+        return cast(
+            "ListDatabaseReplicasResponse",
+            self._client.request(
+                "GET",
+                f"/databases/{path_param(database_id)}/replicas",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def create_replica(
+        self,
+        database_id: str,
+        *,
+        name: str,
+        plan_slug: Union[str, NotGiven] = NOT_GIVEN,
+        replication_delay_seconds: Union[int, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> DatabaseReplicaAccepted:
+        """Create a read replica.
+
+        ``POST /databases/{database_id}/replicas``
+
+        Args:
+          replication_delay_seconds: How long after its primary the replica applies each
+              change, up to 24 hours.
+        """
+        return cast(
+            "DatabaseReplicaAccepted",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/replicas",
+                query=merge_params({}, extra_query),
+                body=merge_params(
+                    {"name": name, "plan_slug": plan_slug, "replication_delay_seconds": replication_delay_seconds},
+                    extra_body,
+                ),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def promote(
+        self,
+        database_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Promote a read replica to primary.
+
+        ``POST /databases/{database_id}/promote``
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/promote",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def failover(
+        self,
+        database_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Fail over to the standby.
+
+        ``POST /databases/{database_id}/failover``
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/failover",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def set_pooling(
+        self,
+        database_id: str,
+        *,
+        enabled: bool,
+        pool_mode: Union[Literal["transaction", "session"], NotGiven] = NOT_GIVEN,
+        pool_size: Union[int, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Configure managed connection pooling.
+
+        ``PUT /databases/{database_id}/pooling``
+
+        Args:
+          enabled: Run the pooler (true) or stop it (false).
+          pool_mode: Defaults to `transaction`.
+          pool_size: Server connections per database and login.
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "PUT",
+                f"/databases/{path_param(database_id)}/pooling",
+                query=merge_params({}, extra_query),
+                body=merge_params({"enabled": enabled, "pool_mode": pool_mode, "pool_size": pool_size}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_private_endpoints(
+        self,
+        database_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> ListDatabasePrivateEndpointsResponse:
+        """List a database's private endpoints.
+
+        ``GET /databases/{database_id}/private-endpoints``
+        """
+        return cast(
+            "ListDatabasePrivateEndpointsResponse",
+            self._client.request(
+                "GET",
+                f"/databases/{path_param(database_id)}/private-endpoints",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def create_private_endpoint(
+        self,
+        database_id: str,
+        *,
+        subnet_id: str,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> DatabasePrivateEndpoint:
+        """Add a private endpoint in another VPC.
+
+        ``POST /databases/{database_id}/private-endpoints``
+
+        Args:
+          subnet_id: An active subnet of another of your VPCs, in the database's zone.
+        """
+        return cast(
+            "DatabasePrivateEndpoint",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/private-endpoints",
+                query=merge_params({}, extra_query),
+                body=merge_params({"subnet_id": subnet_id}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def delete_private_endpoint(
+        self,
+        database_id: str,
+        endpoint_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> DatabasePrivateEndpoint:
+        """Delete a private endpoint.
+
+        ``DELETE /databases/{database_id}/private-endpoints/{endpoint_id}``
+        """
+        return cast(
+            "DatabasePrivateEndpoint",
+            self._client.request(
+                "DELETE",
+                f"/databases/{path_param(database_id)}/private-endpoints/{path_param(endpoint_id)}",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def set_extensions(
+        self,
+        database_id: str,
+        *,
+        extensions: List[str],
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Configure managed database extensions.
+
+        ``PUT /databases/{database_id}/extensions``
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "PUT",
+                f"/databases/{path_param(database_id)}/extensions",
+                query=merge_params({}, extra_query),
+                body=merge_params({"extensions": extensions}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def insights(
+        self,
+        database_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> GetDatabaseInsightsResponse:
+        """Get query insights.
+
+        ``GET /databases/{database_id}/insights``
+        """
+        return cast(
+            "GetDatabaseInsightsResponse",
+            self._client.request(
+                "GET",
+                f"/databases/{path_param(database_id)}/insights",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def recommendations(
+        self,
+        database_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> GetDatabaseRecommendationsResponse:
+        """Get operational recommendations.
+
+        ``GET /databases/{database_id}/recommendations``
+        """
+        return cast(
+            "GetDatabaseRecommendationsResponse",
+            self._client.request(
+                "GET",
+                f"/databases/{path_param(database_id)}/recommendations",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def upgrade(
+        self,
+        database_id: str,
+        *,
+        target_version: str,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Upgrade major engine version.
+
+        ``POST /databases/{database_id}/upgrade``
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/upgrade",
+                query=merge_params({}, extra_query),
+                body=merge_params({"target_version": target_version}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_blue_green(
+        self,
+        database_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> ListDatabaseBlueGreenResponse:
+        """List blue-green deployments.
+
+        ``GET /databases/{database_id}/blue-green``
+        """
+        return cast(
+            "ListDatabaseBlueGreenResponse",
+            self._client.request(
+                "GET",
+                f"/databases/{path_param(database_id)}/blue-green",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def create_blue_green(
+        self,
+        database_id: str,
+        *,
+        target_plan: Union[str, NotGiven] = NOT_GIVEN,
+        target_parameter_group_id: Union[str, NotGiven] = NOT_GIVEN,
+        target_engine_version: Union[str, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> DatabaseBlueGreenDeployment:
+        """Create a blue-green deployment.
+
+        ``POST /databases/{database_id}/blue-green``
+
+        Args:
+          target_plan: The green's plan, by slug.
+          target_parameter_group_id: The green's parameter group, for the database's engine
+              and version.
+          target_engine_version: The green's engine version: the database's own, or a newer
+              version of its engine that is offered in its region.
+        """
+        return cast(
+            "DatabaseBlueGreenDeployment",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/blue-green",
+                query=merge_params({}, extra_query),
+                body=merge_params(
+                    {
+                        "target_plan": target_plan,
+                        "target_parameter_group_id": target_parameter_group_id,
+                        "target_engine_version": target_engine_version,
+                    },
+                    extra_body,
+                ),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def switchover_blue_green(
+        self,
+        database_id: str,
+        deployment_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Switch over to the green.
+
+        ``POST /databases/{database_id}/blue-green/{deployment_id}/switchover``
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/blue-green/{path_param(deployment_id)}/switchover",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def cancel_blue_green(
+        self,
+        database_id: str,
+        deployment_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> DatabaseBlueGreenDeployment:
+        """Cancel a blue-green deployment.
+
+        ``POST /databases/{database_id}/blue-green/{deployment_id}/cancel``
+        """
+        return cast(
+            "DatabaseBlueGreenDeployment",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/blue-green/{path_param(deployment_id)}/cancel",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def create_temporary_login(
+        self,
+        database_id: str,
+        *,
+        database_user: str,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> MintDatabaseIAMTokenResponse:
+        """Get a 15-minute database login.
+
+        ``POST /databases/{database_id}/iam-token``
+
+        Not replayed by the API, so it is sent once and not retried after an error.
+
+        Args:
+          database_user: The database user the login acts as: the admin login or one of the
+              database's users.
+        """
+        return cast(
+            "MintDatabaseIAMTokenResponse",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/iam-token",
+                query=merge_params({}, extra_query),
+                body=merge_params({"database_user": database_user}, extra_body),
+                idempotency_key=idempotency_key,
+                no_replay=True,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def export(
+        self,
+        database_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Export a database to a download link.
+
+        ``POST /databases/{database_id}/export``
+        """
+        return cast(
+            "Accepted",
+            self._client.request(
+                "POST",
+                f"/databases/{path_param(database_id)}/export",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_exports(
+        self,
+        database_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> ListDatabaseExportsResponse:
+        """List a database's exports.
+
+        ``GET /databases/{database_id}/exports``
+        """
+        return cast(
+            "ListDatabaseExportsResponse",
+            self._client.request(
+                "GET",
+                f"/databases/{path_param(database_id)}/exports",
+                query=merge_params({}, extra_query),
                 extra_headers=extra_headers,
                 timeout=timeout,
             ),
@@ -12811,7 +14185,7 @@ class BucketsSharesResource(SyncResource):
         grantee_organization_id: str,
         permissions: Literal["read_only", "write_only", "read_write"],
         prefixes: Union[List[str], NotGiven] = NOT_GIVEN,
-        expires_at: Union[str, NotGiven] = NOT_GIVEN,
+        expires_at: Union[Optional[str], NotGiven] = NOT_GIVEN,
         idempotency_key: Optional[str] = None,
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
