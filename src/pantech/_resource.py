@@ -626,7 +626,9 @@ class AsyncDomainOrderWaiter(AsyncResource):
 # credential's ``secret``, a tunnel credential's one-time ``enrollment_code``
 # and the ``login_command`` that contains the secret or code, an exported
 # certificate's ``private_key_pem``, a new object storage key's
-# ``secret_access_key``, a one-click app's ``password``, and ``user_data``.
+# ``secret_access_key``, a one-click app's or a database's generated
+# ``password``, a temporary database login's ``token``, a new function key's
+# ``key``, and ``user_data``.
 SECRET_FIELDS = frozenset(
     {
         "secret",
@@ -635,6 +637,8 @@ SECRET_FIELDS = frozenset(
         "private_key_pem",
         "secret_access_key",
         "password",
+        "token",
+        "key",
         "user_data",
     }
 )

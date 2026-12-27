@@ -44,6 +44,10 @@ All notable changes to the `pantech` package. The newest version heading
 - The API now treats `Idempotency-Key` as optional on a DELETE. The SDK keeps sending one, so a retried delete is
   still answered from the first attempt; nothing changes for callers.
 - Generated docstrings of calls that return a secret say so, and say that the secret is hidden from `repr()`.
+- Generated secrets in other responses are now hidden from `repr()`, `str()` and logs too: the admin `password`
+  from `databases.create`, `databases.reset_password` and `databases.create_replica`, the `token` from
+  `databases.create_temporary_login` and the `key` from `functions.keys.create`. `result["password"]` and
+  `json.dumps(result)` still read it.
 - Webhooks: the `image.*` and `tunnel.*` event types are documented in the README.
 - `storage_tier` and `provisioned_iops` are removed from `databases.create` and the database types, and `provisioned_iops` from the engine catalogue's storage: the provisioned-IOPS storage tier is no longer offered.
 

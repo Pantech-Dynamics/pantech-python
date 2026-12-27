@@ -167,6 +167,11 @@ HIDDEN_SECRETS = frozenset(
         "createObjectStorageKey",
         "createTunnelCredential",
         "revealInstanceAppCredentials",
+        "createDatabase",
+        "resetDatabasePassword",
+        "createDatabaseReplica",
+        "mintDatabaseIAMToken",
+        "createFunctionKey",
     }
 )
 

@@ -6033,6 +6033,9 @@ class DatabasesResource(DatabaseOrderWaiter):
 
         ``POST /databases``
 
+        The answer's secret fields are left out of ``repr()``, ``str()`` and logs; read them by
+        key and store them in your secret store straight away.
+
         Args:
           name: 1 to 255 characters, unique among your databases.
           engine: `postgresql`, `mysql`, `mariadb` or `valkey`; see `GET
@@ -6107,61 +6110,63 @@ class DatabasesResource(DatabaseOrderWaiter):
         """
         return cast(
             "DatabaseOrderAccepted",
-            self._client.request(
-                "POST",
-                "/databases",
-                query=merge_params({}, extra_query),
-                body=merge_params(
-                    {
-                        "name": name,
-                        "engine": engine,
-                        "version": version,
-                        "plan_slug": plan_slug,
-                        "zone_id": zone_id,
-                        "subnet_id": subnet_id,
-                        "access_rules": access_rules,
-                        "admin_username": admin_username,
-                        "password": password,
-                        "storage_gb": storage_gb,
-                        "source_snapshot_id": source_snapshot_id,
-                        "maintenance_window_day": maintenance_window_day,
-                        "maintenance_window_hour_utc": maintenance_window_hour_utc,
-                        "auto_minor_version_upgrade": auto_minor_version_upgrade,
-                        "backup_window_hour_utc": backup_window_hour_utc,
-                        "backup_retention_days": backup_retention_days,
-                        "pitr_enabled": pitr_enabled,
-                        "restore_from_database_id": restore_from_database_id,
-                        "restore_target_time": restore_target_time,
-                        "encrypted": encrypted,
-                        "kms_key_id": kms_key_id,
-                        "initial_database_name": initial_database_name,
-                        "charset": charset,
-                        "collation": collation,
-                        "timezone": timezone,
-                        "primary_database_id": primary_database_id,
-                        "replication_delay_seconds": replication_delay_seconds,
-                        "ha_enabled": ha_enabled,
-                        "pooling_enabled": pooling_enabled,
-                        "pool_mode": pool_mode,
-                        "pool_size": pool_size,
-                        "storage_autoscaling_enabled": storage_autoscaling_enabled,
-                        "max_storage_gb": max_storage_gb,
-                        "custom_port": custom_port,
-                        "publicly_accessible": publicly_accessible,
-                        "private_link_enabled": private_link_enabled,
-                        "parameter_group_id": parameter_group_id,
-                        "performance_insights_enabled": performance_insights_enabled,
-                        "performance_insights_retention_days": performance_insights_retention_days,
-                        "audit_logging_enabled": audit_logging_enabled,
-                        "iam_auth_enabled": iam_auth_enabled,
-                        "auto_pause_minutes": auto_pause_minutes,
-                        "eviction_policy": eviction_policy,
-                    },
-                    extra_body,
-                ),
-                idempotency_key=idempotency_key,
-                extra_headers=extra_headers,
-                timeout=timeout,
+            hide_secret(
+                self._client.request(
+                    "POST",
+                    "/databases",
+                    query=merge_params({}, extra_query),
+                    body=merge_params(
+                        {
+                            "name": name,
+                            "engine": engine,
+                            "version": version,
+                            "plan_slug": plan_slug,
+                            "zone_id": zone_id,
+                            "subnet_id": subnet_id,
+                            "access_rules": access_rules,
+                            "admin_username": admin_username,
+                            "password": password,
+                            "storage_gb": storage_gb,
+                            "source_snapshot_id": source_snapshot_id,
+                            "maintenance_window_day": maintenance_window_day,
+                            "maintenance_window_hour_utc": maintenance_window_hour_utc,
+                            "auto_minor_version_upgrade": auto_minor_version_upgrade,
+                            "backup_window_hour_utc": backup_window_hour_utc,
+                            "backup_retention_days": backup_retention_days,
+                            "pitr_enabled": pitr_enabled,
+                            "restore_from_database_id": restore_from_database_id,
+                            "restore_target_time": restore_target_time,
+                            "encrypted": encrypted,
+                            "kms_key_id": kms_key_id,
+                            "initial_database_name": initial_database_name,
+                            "charset": charset,
+                            "collation": collation,
+                            "timezone": timezone,
+                            "primary_database_id": primary_database_id,
+                            "replication_delay_seconds": replication_delay_seconds,
+                            "ha_enabled": ha_enabled,
+                            "pooling_enabled": pooling_enabled,
+                            "pool_mode": pool_mode,
+                            "pool_size": pool_size,
+                            "storage_autoscaling_enabled": storage_autoscaling_enabled,
+                            "max_storage_gb": max_storage_gb,
+                            "custom_port": custom_port,
+                            "publicly_accessible": publicly_accessible,
+                            "private_link_enabled": private_link_enabled,
+                            "parameter_group_id": parameter_group_id,
+                            "performance_insights_enabled": performance_insights_enabled,
+                            "performance_insights_retention_days": performance_insights_retention_days,
+                            "audit_logging_enabled": audit_logging_enabled,
+                            "iam_auth_enabled": iam_auth_enabled,
+                            "auto_pause_minutes": auto_pause_minutes,
+                            "eviction_policy": eviction_policy,
+                        },
+                        extra_body,
+                    ),
+                    idempotency_key=idempotency_key,
+                    extra_headers=extra_headers,
+                    timeout=timeout,
+                )
             ),
         )
 
@@ -6388,18 +6393,23 @@ class DatabasesResource(DatabaseOrderWaiter):
 
         ``POST /databases/{database_id}/reset-password``
 
+        The answer's secret fields are left out of ``repr()``, ``str()`` and logs; read them by
+        key and store them in your secret store straight away.
+
         Args:
           database_id: The database's id, e.g. `db_...`.
         """
         return cast(
             "DatabasePasswordAccepted",
-            self._client.request(
-                "POST",
-                f"/databases/{path_param(database_id)}/reset-password",
-                query=merge_params({}, extra_query),
-                idempotency_key=idempotency_key,
-                extra_headers=extra_headers,
-                timeout=timeout,
+            hide_secret(
+                self._client.request(
+                    "POST",
+                    f"/databases/{path_param(database_id)}/reset-password",
+                    query=merge_params({}, extra_query),
+                    idempotency_key=idempotency_key,
+                    extra_headers=extra_headers,
+                    timeout=timeout,
+                )
             ),
         )
 
@@ -6997,23 +7007,28 @@ class DatabasesResource(DatabaseOrderWaiter):
 
         ``POST /databases/{database_id}/replicas``
 
+        The answer's secret fields are left out of ``repr()``, ``str()`` and logs; read them by
+        key and store them in your secret store straight away.
+
         Args:
           replication_delay_seconds: How long after its primary the replica applies each
               change, up to 24 hours.
         """
         return cast(
             "DatabaseReplicaAccepted",
-            self._client.request(
-                "POST",
-                f"/databases/{path_param(database_id)}/replicas",
-                query=merge_params({}, extra_query),
-                body=merge_params(
-                    {"name": name, "plan_slug": plan_slug, "replication_delay_seconds": replication_delay_seconds},
-                    extra_body,
-                ),
-                idempotency_key=idempotency_key,
-                extra_headers=extra_headers,
-                timeout=timeout,
+            hide_secret(
+                self._client.request(
+                    "POST",
+                    f"/databases/{path_param(database_id)}/replicas",
+                    query=merge_params({}, extra_query),
+                    body=merge_params(
+                        {"name": name, "plan_slug": plan_slug, "replication_delay_seconds": replication_delay_seconds},
+                        extra_body,
+                    ),
+                    idempotency_key=idempotency_key,
+                    extra_headers=extra_headers,
+                    timeout=timeout,
+                )
             ),
         )
 
@@ -7420,21 +7435,26 @@ class DatabasesResource(DatabaseOrderWaiter):
 
         Not replayed by the API, so it is sent once and not retried after an error.
 
+        The answer's secret fields are left out of ``repr()``, ``str()`` and logs; read them by
+        key and store them in your secret store straight away.
+
         Args:
           database_user: The database user the login acts as: the admin login or one of the
               database's users.
         """
         return cast(
             "MintDatabaseIAMTokenResponse",
-            self._client.request(
-                "POST",
-                f"/databases/{path_param(database_id)}/iam-token",
-                query=merge_params({}, extra_query),
-                body=merge_params({"database_user": database_user}, extra_body),
-                idempotency_key=idempotency_key,
-                no_replay=True,
-                extra_headers=extra_headers,
-                timeout=timeout,
+            hide_secret(
+                self._client.request(
+                    "POST",
+                    f"/databases/{path_param(database_id)}/iam-token",
+                    query=merge_params({}, extra_query),
+                    body=merge_params({"database_user": database_user}, extra_body),
+                    idempotency_key=idempotency_key,
+                    no_replay=True,
+                    extra_headers=extra_headers,
+                    timeout=timeout,
+                )
             ),
         )
 
@@ -12130,6 +12150,9 @@ class FunctionsKeysResource(SyncResource):
 
         ``POST /functions/{function_id}/keys``
 
+        The answer's secret fields are left out of ``repr()``, ``str()`` and logs; read them by
+        key and store them in your secret store straight away.
+
         Args:
           function_id: The function's id.
           name: A name for the key, such as `billing-service`: 1 to 63 lowercase letters,
@@ -12137,14 +12160,16 @@ class FunctionsKeysResource(SyncResource):
         """
         return cast(
             "CreatedFunctionKey",
-            self._client.request(
-                "POST",
-                f"/functions/{path_param(function_id)}/keys",
-                query=merge_params({}, extra_query),
-                body=merge_params({"name": name}, extra_body),
-                idempotency_key=idempotency_key,
-                extra_headers=extra_headers,
-                timeout=timeout,
+            hide_secret(
+                self._client.request(
+                    "POST",
+                    f"/functions/{path_param(function_id)}/keys",
+                    query=merge_params({}, extra_query),
+                    body=merge_params({"name": name}, extra_body),
+                    idempotency_key=idempotency_key,
+                    extra_headers=extra_headers,
+                    timeout=timeout,
+                )
             ),
         )
 
