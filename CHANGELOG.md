@@ -6,6 +6,45 @@ All notable changes to the `pantech` package. The newest version heading
 
 ## Unreleased
 
+## 0.17.0 (2026-12-27)
+
+- Custom images: `catalog.get_image`, `catalog.create_image` (from a stopped instance or a snapshot of its main
+  disk), `catalog.update_image` and `catalog.delete_image`; `catalog.list_images(visibility=...)` (`all`, `public`
+  or `private`). `Image` carries `visibility`, `owner`, `status`, `size_bytes`, `min_disk_gb`, `description`, its
+  source ids and `created_at`. `instances.create` and `instances.rebuild` take `image_id` (instead of `image_slug`)
+  and an optional first-boot `user_data` script; `Instance` reports `custom_image_id` and `user_data_present` (the
+  script is never shown back).
+- One-click apps: `catalog.list_apps` and `catalog.get_app`; `instances.create` takes `app_slug` and
+  `app_settings`; `instances.app.get`, `instances.app.open_admin` and `instances.app.reveal_credentials`. The admin
+  password is returned once: the call sends no Idempotency-Key, is never retried, and `repr()` shows `<hidden>`.
+- Pantech Tunnel: `tunnels.list`, `list_all`, `create`, `get`, `update`, `delete` and `get_summary`;
+  `tunnels.domains.list`, `list_all`, `add`, `update`, `verify` and `remove`; `tunnels.credentials.list`,
+  `list_all`, `create` (never retried; `secret`, `enrollment_code` and `login_command` are hidden from `repr()` and
+  logs) and `revoke`.
+- Load balancer security: `load_balancers.set_security` (WAF, rate limits, IP allow and deny lists, country
+  rules, trusted proxies and managed source ranges), `load_balancers.list_waf_events` and `list_all_waf_events`;
+  `catalog.get_ip_preset(name)`. `LoadBalancer` carries `appliance`, `security` and `waf_status`;
+  `load_balancers.create` takes `security`; a security group rule takes `source_preset`.
+- Managed Valkey: the `valkey` database engine, `eviction_policy` on create, update and the database, the
+  database's `connection_uri`, and the engine catalogue's `eviction_policies` and `default_eviction_policy`.
+- Pricing: `catalog.get_rate_card()`; `catalog.estimate_price` prices databases, Kubernetes clusters, load
+  balancers, object storage, functions, DNS zones and public IPs, with `include_vat`, and answers `total_minor`,
+  `vat` and `unpriced_lines`. `catalog.list_disk_offerings` and `quote_disk_offering` take `currency`; offerings
+  carry `monthly_price_minor` and `price_per_gb_hour_micros`.
+- IAM: `pol_pantech_tunnel_manager`, `pol_pantech_registry_admin` and `pol_pantech_webhook_manager` in
+  `iam.MANAGED_POLICY_IDS`; `iam.actions.list()` entries carry `destructive`. New actions such as `images:Create`,
+  `tunnels:ManageCredentials`, `load_balancers:UpdateSecurity`, `load_balancers:ReadWafEvents` and
+  `instances:AppCredentials` can be named in statements.
+- Errors: `GoneError` for `410` (`APP_CREDENTIALS_ALREADY_SHOWN`). Typed codes with their sets: `ImageErrorCode` /
+  `IMAGE_ERROR_CODES`, `AppErrorCode` / `APP_ERROR_CODES`, `TunnelErrorCode` / `TUNNEL_ERROR_CODES`
+  (`TUNNELS_NOT_ENABLED` while the preview is off), `LoadBalancerErrorCode` / `LOAD_BALANCER_ERROR_CODES` (including
+  the per-field `INVALID_NAME`, `INVALID_ALGORITHM`, `INVALID_PORT`, `INVALID_CIDR`, `TOO_MANY_CIDRS` and
+  `IPV6_NOT_SUPPORTED`), `DatabaseEngineErrorCode` / `DATABASE_ENGINE_ERROR_CODES` and `PricingErrorCode` /
+  `PRICING_ERROR_CODES`.
+- The API now treats `Idempotency-Key` as optional on a DELETE. The SDK keeps sending one, so a retried delete is
+  still answered from the first attempt; nothing changes for callers.
+- Generated docstrings of calls that return a secret say so, and say that the secret is hidden from `repr()`.
+- Webhooks: the `image.*` and `tunnel.*` event types are documented in the README.
 - `storage_tier` and `provisioned_iops` are removed from `databases.create` and the database types, and `provisioned_iops` from the engine catalogue's storage: the provisioned-IOPS storage tier is no longer offered.
 
 ## 0.16.0 (2026-12-21)

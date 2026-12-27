@@ -51,6 +51,14 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
     "listDatabaseEngines": ("GET", "/database-engines", "catalog.list_database_engines"),
     "listKubernetesVersions": ("GET", "/kubernetes-versions", "catalog.list_kubernetes_versions"),
     "estimatePricing": ("POST", "/pricing/estimate", "catalog.estimate_price"),
+    "getRateCard": ("GET", "/pricing/rate-card", "catalog.get_rate_card"),
+    "getImage": ("GET", "/images/{image_id}", "catalog.get_image"),
+    "createImage": ("POST", "/images", "catalog.create_image"),
+    "updateImage": ("PATCH", "/images/{image_id}", "catalog.update_image"),
+    "deleteImage": ("DELETE", "/images/{image_id}", "catalog.delete_image"),
+    "listApps": ("GET", "/apps", "catalog.list_apps"),
+    "getApp": ("GET", "/apps/{slug}", "catalog.get_app"),
+    "getIpPreset": ("GET", "/ip-presets/{preset}", "catalog.get_ip_preset"),
     # Instances
     "listInstances": ("GET", "/instances", "instances.list"),
     "createInstance": ("POST", "/instances", "instances.create"),
@@ -130,6 +138,13 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
         "/instances/{instance_id}/address-rotation/rotate",
         "instances.dynamic_ip.rotate",
     ),
+    "getInstanceApp": ("GET", "/instances/{instance_id}/app", "instances.app.get"),
+    "revealInstanceAppCredentials": (
+        "POST",
+        "/instances/{instance_id}/app/credentials",
+        "instances.app.reveal_credentials",
+    ),
+    "openInstanceAppAdmin": ("POST", "/instances/{instance_id}/app/open-admin", "instances.app.open_admin"),
     "listInstanceOrders": ("GET", "/instance-orders", "instances.orders.list"),
     "getInstanceOrder": ("GET", "/instance-orders/{order_id}", "instances.orders.get"),
     # Networks, subnets and firewall rules
@@ -184,6 +199,16 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
     "getLoadBalancer": ("GET", "/load-balancers/{load_balancer_id}", "load_balancers.get"),
     "updateLoadBalancer": ("PATCH", "/load-balancers/{load_balancer_id}", "load_balancers.update"),
     "deleteLoadBalancer": ("DELETE", "/load-balancers/{load_balancer_id}", "load_balancers.delete"),
+    "setLoadBalancerSecurity": (
+        "PUT",
+        "/load-balancers/{load_balancer_id}/security",
+        "load_balancers.set_security",
+    ),
+    "listLoadBalancerWafEvents": (
+        "GET",
+        "/load-balancers/{load_balancer_id}/waf-events",
+        "load_balancers.list_waf_events",
+    ),
     # Security groups
     "listSecurityGroups": ("GET", "/security-groups", "security_groups.list"),
     "createSecurityGroup": ("POST", "/security-groups", "security_groups.create"),
@@ -805,6 +830,37 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
         "/buckets/{bucket_id}/objects/multipart/abort",
         "buckets.multipart.abort",
     ),
+    # Pantech Tunnel
+    "listTunnels": ("GET", "/tunnels", "tunnels.list"),
+    "createTunnel": ("POST", "/tunnels", "tunnels.create"),
+    "getTunnel": ("GET", "/tunnels/{tunnel_id}", "tunnels.get"),
+    "updateTunnel": ("PATCH", "/tunnels/{tunnel_id}", "tunnels.update"),
+    "deleteTunnel": ("DELETE", "/tunnels/{tunnel_id}", "tunnels.delete"),
+    "getTunnelSummary": ("GET", "/tunnel-summary", "tunnels.get_summary"),
+    "listTunnelDomains": ("GET", "/tunnels/{tunnel_id}/domains", "tunnels.domains.list"),
+    "addTunnelDomain": ("POST", "/tunnels/{tunnel_id}/domains", "tunnels.domains.add"),
+    "updateTunnelDomain": (
+        "PATCH",
+        "/tunnels/{tunnel_id}/domains/{tunnel_domain_id}",
+        "tunnels.domains.update",
+    ),
+    "removeTunnelDomain": (
+        "DELETE",
+        "/tunnels/{tunnel_id}/domains/{tunnel_domain_id}",
+        "tunnels.domains.remove",
+    ),
+    "verifyTunnelDomain": (
+        "POST",
+        "/tunnels/{tunnel_id}/domains/{tunnel_domain_id}/verify",
+        "tunnels.domains.verify",
+    ),
+    "listTunnelCredentials": ("GET", "/tunnel-credentials", "tunnels.credentials.list"),
+    "createTunnelCredential": ("POST", "/tunnel-credentials", "tunnels.credentials.create"),
+    "revokeTunnelCredential": (
+        "DELETE",
+        "/tunnel-credentials/{tunnel_credential_id}",
+        "tunnels.credentials.revoke",
+    ),
     # Operations
     "getOperation": ("GET", "/operations/{operation_id}", "operations.get"),
     "streamOperation": ("GET", "/operations/{operation_id}/events", "operations.stream"),
@@ -834,12 +890,19 @@ NO_REPLAY: FrozenSet[str] = frozenset(
         "createCloudAgentEnrollment",
         "invokeFunction",
         "mintDatabaseIAMToken",
+        # Secrets shown once: the API refuses a replay (TUNNEL_CREDENTIAL_REPLAYED)
+        # or keeps no copy to replay (the app password), so a retry could
+        # only fail or lose the secret.
+        "createTunnelCredential",
+        "revealInstanceAppCredentials",
     }
 )
 
-# Writes that change nothing and take no Idempotency-Key: the SDK sends none,
-# and their methods take no ``idempotency_key``. They are still retried.
-NO_IDEMPOTENCY_KEY: FrozenSet[str] = frozenset({"draftGoal"})
+# Writes that take no Idempotency-Key: the SDK sends none, and their methods
+# take no ``idempotency_key``. ``draftGoal`` changes nothing and is still
+# retried; ``revealInstanceAppCredentials`` is also in NO_REPLAY, so it is
+# sent once.
+NO_IDEMPOTENCY_KEY: FrozenSet[str] = frozenset({"draftGoal", "revealInstanceAppCredentials"})
 
 # Spec operations the SDK deliberately has no method for yet, with the reason.
 # The generators skip them (and the schemas only they use), and the coverage

@@ -10,9 +10,10 @@ The rules, from the API's conventions:
   and never shown in ``repr``.
 * Every POST, PUT, PATCH and DELETE carries an ``Idempotency-Key`` (a UUIDv4
   unless the caller passes one). Retries resend the same key, so the API
-  returns the first attempt's result instead of repeating the change. A write
-  that changes nothing and takes none (``_operations.NO_IDEMPOTENCY_KEY``) is
-  sent without one.
+  returns the first attempt's result instead of repeating the change. The API
+  treats the key as optional on a DELETE; it is still sent, so a retried
+  delete is answered from the first attempt. A write that takes none
+  (``_operations.NO_IDEMPOTENCY_KEY``) is sent without one.
 * Retries (default 3) on connection errors, timeouts, 429, 500, 502, 503 and
   504, with jittered exponential backoff, or the server's ``Retry-After``.
 * Writes the API does not replay (``_operations.NO_REPLAY``) are sent once;

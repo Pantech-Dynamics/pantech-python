@@ -30,7 +30,11 @@ from .._types import NOT_GIVEN, Body, Headers, NotGiven, Query, Timeout
 from ..types._generated import (
     Accepted,
     AddressRotation,
+    App,
+    AppCredentials,
+    AppList,
     ApplyKubernetesManifestResponse,
+    AppSettings,
     Bucket,
     BucketImport,
     BucketImportList,
@@ -57,6 +61,8 @@ from ..types._generated import (
     CreatedFunction,
     CreatedFunctionKey,
     CreatedObjectStorageKey,
+    CreatedTunnelCredential,
+    CreateImageRequestSource,
     CreateInstanceRequestAddressRotation,
     CreditOutlook,
     CreditPurchase,
@@ -164,10 +170,12 @@ from ..types._generated import (
     Instance,
     InstanceAccess,
     InstanceActivity,
+    InstanceApp,
     InstanceList,
     InstanceOrder,
     InstanceOrderList,
     InstanceSizing,
+    IpPreset,
     IssueVolumeKeyCredentialResponse,
     Kubeconfig,
     KubernetesAutoscaling,
@@ -199,7 +207,12 @@ from ..types._generated import (
     ListKubernetesClusterNodesResponse,
     ListSharedBucketsResponse,
     LoadBalancer,
+    LoadBalancerGeoRules,
     LoadBalancerList,
+    LoadBalancerRateLimit,
+    LoadBalancerSecurity,
+    LoadBalancerTrustedProxies,
+    LoadBalancerWaf,
     Me,
     MetricsSeries,
     Migration,
@@ -226,7 +239,12 @@ from ..types._generated import (
     PresignBucketObjectDownloadResponse,
     PresignBucketObjectUploadResponse,
     PricingEstimate,
+    PricingEstimateRequestDatabasesItem,
+    PricingEstimateRequestFunctions,
+    PricingEstimateRequestKubernetesClustersItem,
+    PricingEstimateRequestLoadBalancersItem,
     PricingEstimateRequestMachinesItem,
+    PricingEstimateRequestObjectStorage,
     PublicIP,
     PublicIPList,
     PutBucketCORSBodyRulesItem,
@@ -241,6 +259,7 @@ from ..types._generated import (
     PutBucketTagsResponse,
     PutObjectLockResponse,
     QuoteDiskOfferingResponse,
+    RateCard,
     Receipt,
     ReceiptList,
     Region,
@@ -278,6 +297,13 @@ from ..types._generated import (
     SyncKubernetesRoutingResponse,
     TLDOffer,
     TLDOfferList,
+    Tunnel,
+    TunnelCredential,
+    TunnelCredentialList,
+    TunnelCustomDomain,
+    TunnelCustomDomainList,
+    TunnelList,
+    TunnelSummary,
     UpdatedBucket,
     UploadBucketMultipartPartResponse,
     UploadBucketObjectResponse,
@@ -285,6 +311,8 @@ from ..types._generated import (
     UsageSummary,
     Volume,
     VolumeList,
+    WafEvent,
+    WafEventList,
     Webhook,
     WebhookDelivery,
     WebhookDeliveryDetail,
@@ -974,7 +1002,7 @@ class AsyncGoalsResource(AsyncResource):
 
 
 class AsyncCatalogResource(AsyncResource):
-    """What you can buy, and what it costs: regions, plans, images, disk offerings, versions, engines."""
+    """What you can buy, and what it costs: regions, plans, images (and your own custom images), one-click apps, disk offerings, versions, engines, the rate card and managed IP presets."""
 
     async def list_regions(
         self,
@@ -1064,6 +1092,7 @@ class AsyncCatalogResource(AsyncResource):
     async def list_images(
         self,
         *,
+        visibility: Union[Literal["all", "public", "private"], NotGiven] = NOT_GIVEN,
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
         timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
@@ -1071,13 +1100,18 @@ class AsyncCatalogResource(AsyncResource):
         """List images.
 
         ``GET /images``
+
+        Args:
+          visibility: `public` lists the catalogue, `private` your organization's custom
+              images (refused with `CUSTOM_IMAGES_NOT_ENABLED` where they are not enabled),
+              `all` (the default) both.
         """
         return cast(
             "ImageList",
             await self._client.request(
                 "GET",
                 "/images",
-                query=merge_params({}, extra_query),
+                query=merge_params({"visibility": visibility}, extra_query),
                 extra_headers=extra_headers,
                 timeout=timeout,
             ),
@@ -1086,6 +1120,7 @@ class AsyncCatalogResource(AsyncResource):
     def list_all_images(
         self,
         *,
+        visibility: Union[Literal["all", "public", "private"], NotGiven] = NOT_GIVEN,
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
         timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
@@ -1093,14 +1128,23 @@ class AsyncCatalogResource(AsyncResource):
         """List images, following ``next_cursor`` through every page.
 
         ``GET /images``
+
+        Args:
+          visibility: `public` lists the catalogue, `private` your organization's custom
+              images (refused with `CUSTOM_IMAGES_NOT_ENABLED` where they are not enabled),
+              `all` (the default) both.
         """
         return self._client._paginate(
-            "/images", query=merge_params({}, extra_query), extra_headers=extra_headers, timeout=timeout
+            "/images",
+            query=merge_params({"visibility": visibility}, extra_query),
+            extra_headers=extra_headers,
+            timeout=timeout,
         )
 
     async def list_disk_offerings(
         self,
         *,
+        currency: Union[Literal["NGN", "USD"], NotGiven] = NOT_GIVEN,
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
         timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
@@ -1108,13 +1152,16 @@ class AsyncCatalogResource(AsyncResource):
         """List disk offerings.
 
         ``GET /disk-offerings``
+
+        Args:
+          currency: `NGN` or `USD`; your organization's currency when absent.
         """
         return cast(
             "DiskOfferingList",
             await self._client.request(
                 "GET",
                 "/disk-offerings",
-                query=merge_params({}, extra_query),
+                query=merge_params({"currency": currency}, extra_query),
                 extra_headers=extra_headers,
                 timeout=timeout,
             ),
@@ -1123,6 +1170,7 @@ class AsyncCatalogResource(AsyncResource):
     def list_all_disk_offerings(
         self,
         *,
+        currency: Union[Literal["NGN", "USD"], NotGiven] = NOT_GIVEN,
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
         timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
@@ -1130,9 +1178,15 @@ class AsyncCatalogResource(AsyncResource):
         """List disk offerings, following ``next_cursor`` through every page.
 
         ``GET /disk-offerings``
+
+        Args:
+          currency: `NGN` or `USD`; your organization's currency when absent.
         """
         return self._client._paginate(
-            "/disk-offerings", query=merge_params({}, extra_query), extra_headers=extra_headers, timeout=timeout
+            "/disk-offerings",
+            query=merge_params({"currency": currency}, extra_query),
+            extra_headers=extra_headers,
+            timeout=timeout,
         )
 
     async def quote_disk_offering(
@@ -1140,6 +1194,7 @@ class AsyncCatalogResource(AsyncResource):
         slug: str,
         *,
         size_gb: Union[int, NotGiven] = NOT_GIVEN,
+        currency: Union[Literal["NGN", "USD"], NotGiven] = NOT_GIVEN,
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
         timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
@@ -1150,13 +1205,14 @@ class AsyncCatalogResource(AsyncResource):
 
         Args:
           slug: The disk offering's slug.
+          currency: `NGN` or `USD`; your organization's currency when absent.
         """
         return cast(
             "QuoteDiskOfferingResponse",
             await self._client.request(
                 "GET",
                 f"/disk-offerings/{path_param(slug)}/quote",
-                query=merge_params({"size_gb": size_gb}, extra_query),
+                query=merge_params({"size_gb": size_gb, "currency": currency}, extra_query),
                 extra_headers=extra_headers,
                 timeout=timeout,
             ),
@@ -1233,6 +1289,14 @@ class AsyncCatalogResource(AsyncResource):
         extra_storage_gb: Union[int, NotGiven] = NOT_GIVEN,
         network_count: Union[int, NotGiven] = NOT_GIVEN,
         snapshot_gb: Union[int, NotGiven] = NOT_GIVEN,
+        object_storage: Union[PricingEstimateRequestObjectStorage, NotGiven] = NOT_GIVEN,
+        databases: Union[List[PricingEstimateRequestDatabasesItem], NotGiven] = NOT_GIVEN,
+        load_balancers: Union[List[PricingEstimateRequestLoadBalancersItem], NotGiven] = NOT_GIVEN,
+        public_ip_count: Union[int, NotGiven] = NOT_GIVEN,
+        dns_zone_count: Union[int, NotGiven] = NOT_GIVEN,
+        kubernetes_clusters: Union[List[PricingEstimateRequestKubernetesClustersItem], NotGiven] = NOT_GIVEN,
+        functions: Union[PricingEstimateRequestFunctions, NotGiven] = NOT_GIVEN,
+        include_vat: Union[bool, NotGiven] = NOT_GIVEN,
         idempotency_key: Optional[str] = None,
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
@@ -1250,6 +1314,11 @@ class AsyncCatalogResource(AsyncResource):
           extra_storage_gb: Extra volume storage in GB.
           network_count: Number of VPC networks.
           snapshot_gb: Snapshot storage in GB.
+          object_storage: A month of object storage: GiB stored on average, GiB sent out,
+              and requests.
+          public_ip_count: Additional public IPs (static IPs), each held all month.
+          dns_zone_count: Hosted DNS zones; the first 5 are free.
+          include_vat: Also return VAT and the total with VAT.
         """
         return cast(
             "PricingEstimate",
@@ -1264,10 +1333,253 @@ class AsyncCatalogResource(AsyncResource):
                         "extra_storage_gb": extra_storage_gb,
                         "network_count": network_count,
                         "snapshot_gb": snapshot_gb,
+                        "object_storage": object_storage,
+                        "databases": databases,
+                        "load_balancers": load_balancers,
+                        "public_ip_count": public_ip_count,
+                        "dns_zone_count": dns_zone_count,
+                        "kubernetes_clusters": kubernetes_clusters,
+                        "functions": functions,
+                        "include_vat": include_vat,
                     },
                     extra_body,
                 ),
                 idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def get_rate_card(
+        self,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> RateCard:
+        """Read the price list.
+
+        ``GET /pricing/rate-card``
+        """
+        return cast(
+            "RateCard",
+            await self._client.request(
+                "GET",
+                "/pricing/rate-card",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def get_image(
+        self,
+        image_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Image:
+        """Get an image.
+
+        ``GET /images/{image_id}``
+
+        Args:
+          image_id: The image's id: `cimg_…` for a custom image, `img_…` for a catalogue
+              image (read only).
+        """
+        return cast(
+            "Image",
+            await self._client.request(
+                "GET",
+                f"/images/{path_param(image_id)}",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def create_image(
+        self,
+        *,
+        name: str,
+        source: CreateImageRequestSource,
+        description: Union[str, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Create a custom image.
+
+        ``POST /images``
+
+        Args:
+          name: 1 to 64 characters, no leading or trailing spaces.
+          description: Optional, at most 255 characters.
+          source: Exactly one of `instance_id` (a stopped instance) or `snapshot_id` (a
+              snapshot of an instance's main disk).
+        """
+        return cast(
+            "Accepted",
+            await self._client.request(
+                "POST",
+                "/images",
+                query=merge_params({}, extra_query),
+                body=merge_params({"name": name, "description": description, "source": source}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def update_image(
+        self,
+        image_id: str,
+        *,
+        name: Union[str, NotGiven] = NOT_GIVEN,
+        description: Union[str, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Image:
+        """Update a custom image.
+
+        ``PATCH /images/{image_id}``
+
+        Args:
+          image_id: The image's id: `cimg_…` for a custom image, `img_…` for a catalogue
+              image (read only).
+        """
+        return cast(
+            "Image",
+            await self._client.request(
+                "PATCH",
+                f"/images/{path_param(image_id)}",
+                query=merge_params({}, extra_query),
+                body=merge_params({"name": name, "description": description}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def delete_image(
+        self,
+        image_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Delete a custom image.
+
+        ``DELETE /images/{image_id}``
+
+        Args:
+          image_id: The image's id: `cimg_…` for a custom image, `img_…` for a catalogue
+              image (read only).
+        """
+        return cast(
+            "Accepted",
+            await self._client.request(
+                "DELETE",
+                f"/images/{path_param(image_id)}",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def list_apps(
+        self,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AppList:
+        """List one-click apps.
+
+        ``GET /apps``
+        """
+        return cast(
+            "AppList",
+            await self._client.request(
+                "GET",
+                "/apps",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_all_apps(
+        self,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AsyncIterator[App]:
+        """List one-click apps, following ``next_cursor`` through every page.
+
+        ``GET /apps``
+        """
+        return self._client._paginate(
+            "/apps", query=merge_params({}, extra_query), extra_headers=extra_headers, timeout=timeout
+        )
+
+    async def get_app(
+        self,
+        slug: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> App:
+        """Get a one-click app.
+
+        ``GET /apps/{slug}``
+
+        Args:
+          slug: The app's slug, such as `wordpress`.
+        """
+        return cast(
+            "App",
+            await self._client.request(
+                "GET",
+                f"/apps/{path_param(slug)}",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def get_ip_preset(
+        self,
+        preset: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> IpPreset:
+        """Get a managed address range list.
+
+        ``GET /ip-presets/{preset}``
+
+        Args:
+          preset: The preset's name: `cloudflare`.
+        """
+        return cast(
+            "IpPreset",
+            await self._client.request(
+                "GET",
+                f"/ip-presets/{path_param(preset)}",
+                query=merge_params({}, extra_query),
                 extra_headers=extra_headers,
                 timeout=timeout,
             ),
@@ -1503,6 +1815,101 @@ class AsyncInstancesDynamicIpResource(AsyncResource):
         )
 
 
+class AsyncInstancesAppResource(AsyncResource):
+    """The one-click app an instance was created with: install progress, URL, the admin password (shown once) and opening the admin page."""
+
+    async def get(
+        self,
+        instance_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> InstanceApp:
+        """Get an instance's app.
+
+        ``GET /instances/{instance_id}/app``
+
+        Args:
+          instance_id: The instance's id.
+        """
+        return cast(
+            "InstanceApp",
+            await self._client.request(
+                "GET",
+                f"/instances/{path_param(instance_id)}/app",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def reveal_credentials(
+        self,
+        instance_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AppCredentials:
+        """Show an app's admin password.
+
+        ``POST /instances/{instance_id}/app/credentials``
+
+        Not replayed by the API, so it is sent once and not retried after an error.
+
+        The API keeps nothing to replay, so it is sent without an ``Idempotency-Key``.
+
+        The answer's secret fields are left out of ``repr()``, ``str()`` and logs; read them by
+        key and store them in your secret store straight away.
+
+        Args:
+          instance_id: The instance's id.
+        """
+        return cast(
+            "AppCredentials",
+            hide_secret(
+                await self._client.request(
+                    "POST",
+                    f"/instances/{path_param(instance_id)}/app/credentials",
+                    query=merge_params({}, extra_query),
+                    send_idempotency_key=False,
+                    no_replay=True,
+                    extra_headers=extra_headers,
+                    timeout=timeout,
+                )
+            ),
+        )
+
+    async def open_admin(
+        self,
+        instance_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> InstanceApp:
+        """Open an app's admin page to everyone.
+
+        ``POST /instances/{instance_id}/app/open-admin``
+
+        Args:
+          instance_id: The instance's id.
+        """
+        return cast(
+            "InstanceApp",
+            await self._client.request(
+                "POST",
+                f"/instances/{path_param(instance_id)}/app/open-admin",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
 class AsyncInstancesOrdersResource(AsyncResource):
     """How a new instance is paid for and provisioned."""
 
@@ -1588,12 +1995,14 @@ class AsyncInstancesResource(AsyncInstanceOrderWaiter):
 
     ssh_access: AsyncInstancesSshAccessResource
     dynamic_ip: AsyncInstancesDynamicIpResource
+    app: AsyncInstancesAppResource
     orders: AsyncInstancesOrdersResource
 
     def __init__(self, client: AsyncAPIClient) -> None:
         super().__init__(client)
         self.ssh_access = AsyncInstancesSshAccessResource(client)
         self.dynamic_ip = AsyncInstancesDynamicIpResource(client)
+        self.app = AsyncInstancesAppResource(client)
         self.orders = AsyncInstancesOrdersResource(client)
 
     async def list(
@@ -1724,7 +2133,11 @@ class AsyncInstancesResource(AsyncInstanceOrderWaiter):
         *,
         name: str,
         plan_slug: str,
-        image_slug: str,
+        image_slug: Union[str, NotGiven] = NOT_GIVEN,
+        image_id: Union[str, NotGiven] = NOT_GIVEN,
+        user_data: Union[str, NotGiven] = NOT_GIVEN,
+        app_slug: Union[str, NotGiven] = NOT_GIVEN,
+        app_settings: Union[AppSettings, NotGiven] = NOT_GIVEN,
         encrypted: Union[bool, NotGiven] = NOT_GIVEN,
         ssh_key_id: Union[str, NotGiven] = NOT_GIVEN,
         admin_password: Union[str, NotGiven] = NOT_GIVEN,
@@ -1750,6 +2163,10 @@ class AsyncInstancesResource(AsyncInstanceOrderWaiter):
               starting and ending with a letter or digit, unique among your instances.
           plan_slug: The size, from `GET /public/v1/plans`.
           image_slug: The operating system, from `GET /public/v1/images`.
+          image_id: Instead of `image_slug`: an image's `id` from `GET /public/v1/images`.
+          user_data: Optional cloud-init user data, run on the instance's first boot.
+          app_slug: Optional: install a one-click app from `GET /public/v1/apps` at first
+              boot.
           encrypted: Optional. `true` creates the encrypted version of `image_slug`: the
               disk is encrypted on first boot with a key held by Pantech's key servers, and the
               instance needs outbound access to them at every boot (the platform keeps that
@@ -1786,6 +2203,10 @@ class AsyncInstancesResource(AsyncInstanceOrderWaiter):
                         "name": name,
                         "plan_slug": plan_slug,
                         "image_slug": image_slug,
+                        "image_id": image_id,
+                        "user_data": user_data,
+                        "app_slug": app_slug,
+                        "app_settings": app_settings,
                         "encrypted": encrypted,
                         "ssh_key_id": ssh_key_id,
                         "admin_password": admin_password,
@@ -1948,6 +2369,8 @@ class AsyncInstancesResource(AsyncInstanceOrderWaiter):
         instance_id: str,
         *,
         image_slug: Union[str, NotGiven] = NOT_GIVEN,
+        image_id: Union[str, NotGiven] = NOT_GIVEN,
+        user_data: Union[str, NotGiven] = NOT_GIVEN,
         idempotency_key: Optional[str] = None,
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
@@ -1961,6 +2384,10 @@ class AsyncInstancesResource(AsyncInstanceOrderWaiter):
         Args:
           instance_id: The resource's id.
           image_slug: The image to install, from `GET /public/v1/images`.
+          image_id: Instead of `image_slug`: an image's `id`, such as one of your custom
+              images (`cimg_…`, in the instance's region and no bigger than its disk).
+          user_data: Optional new cloud-init user data for the reinstalled disk, with the
+              same rules as *Create an instance*'s `user_data`.
         """
         return cast(
             "Accepted",
@@ -1968,7 +2395,7 @@ class AsyncInstancesResource(AsyncInstanceOrderWaiter):
                 "POST",
                 f"/instances/{path_param(instance_id)}/rebuild",
                 query=merge_params({}, extra_query),
-                body=merge_params({"image_slug": image_slug}, extra_body),
+                body=merge_params({"image_slug": image_slug, "image_id": image_id, "user_data": user_data}, extra_body),
                 idempotency_key=idempotency_key,
                 extra_headers=extra_headers,
                 timeout=timeout,
@@ -3595,7 +4022,7 @@ class AsyncPublicIpsResource(AsyncResource):
 
 
 class AsyncLoadBalancersResource(AsyncResource):
-    """Spread traffic on one public port across several instances in a private network."""
+    """Spread traffic on one public port across several instances in a private network; an https appliance load balancer can also run a web application firewall, rate limits and IP and country rules."""
 
     async def list(
         self,
@@ -3675,6 +4102,7 @@ class AsyncLoadBalancersResource(AsyncResource):
         private_port: Union[int, NotGiven] = NOT_GIVEN,
         cidr_list: Union[List[str], NotGiven] = NOT_GIVEN,
         instance_ids: Union[List[str], NotGiven] = NOT_GIVEN,
+        security: Union[LoadBalancerSecurity, NotGiven] = NOT_GIVEN,
         idempotency_key: Optional[str] = None,
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
@@ -3708,6 +4136,7 @@ class AsyncLoadBalancersResource(AsyncResource):
           private_port: The port on each target.
           cidr_list: Source addresses allowed to connect, as IPv4 CIDRs (at most 20).
           instance_ids: Instances to spread traffic across (at most 50).
+          security: Security settings (`https` appliance load balancers only).
         """
         return cast(
             "Accepted",
@@ -3731,6 +4160,7 @@ class AsyncLoadBalancersResource(AsyncResource):
                         "private_port": private_port,
                         "cidr_list": cidr_list,
                         "instance_ids": instance_ids,
+                        "security": security,
                     },
                     extra_body,
                 ),
@@ -3843,6 +4273,158 @@ class AsyncLoadBalancersResource(AsyncResource):
                 extra_headers=extra_headers,
                 timeout=timeout,
             ),
+        )
+
+    async def set_security(
+        self,
+        load_balancer_id: str,
+        *,
+        waf: Union[LoadBalancerWaf, NotGiven] = NOT_GIVEN,
+        rate_limits: Union[List[LoadBalancerRateLimit], NotGiven] = NOT_GIVEN,
+        ip_allow: Union[List[str], NotGiven] = NOT_GIVEN,
+        ip_deny: Union[List[str], NotGiven] = NOT_GIVEN,
+        geo: Union[LoadBalancerGeoRules, NotGiven] = NOT_GIVEN,
+        trusted_proxies: Union[LoadBalancerTrustedProxies, NotGiven] = NOT_GIVEN,
+        cidr_presets: Union[List[Literal["cloudflare"]], NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Accepted:
+        """Set a load balancer's security.
+
+        ``PUT /load-balancers/{load_balancer_id}/security``
+
+        Args:
+          load_balancer_id: The load balancer's id (`lb_…`).
+          rate_limits: At most 10. Each limits requests from one visitor address (or address
+              and path) over a sliding window.
+          ip_allow: IPv4 addresses or blocks (at most 500) that country rules and rate
+              limits never refuse.
+          ip_deny: IPv4 addresses or blocks (at most 500) always refused (`403`, reason
+              `ip_denied`).
+          cidr_presets: Managed ranges added to `cidr_list` (the connection allow-list) and
+              the appliance's firewall, kept current by the platform: `cloudflare` lets only
+              Cloudflare connect.
+        """
+        return cast(
+            "Accepted",
+            await self._client.request(
+                "PUT",
+                f"/load-balancers/{path_param(load_balancer_id)}/security",
+                query=merge_params({}, extra_query),
+                body=merge_params(
+                    {
+                        "waf": waf,
+                        "rate_limits": rate_limits,
+                        "ip_allow": ip_allow,
+                        "ip_deny": ip_deny,
+                        "geo": geo,
+                        "trusted_proxies": trusted_proxies,
+                        "cidr_presets": cidr_presets,
+                    },
+                    extra_body,
+                ),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def list_waf_events(
+        self,
+        load_balancer_id: str,
+        *,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        cursor: Union[str, NotGiven] = NOT_GIVEN,
+        action: Union[Literal["blocked", "detected"], NotGiven] = NOT_GIVEN,
+        rule_id: Union[int, NotGiven] = NOT_GIVEN,
+        client_ip: Union[str, NotGiven] = NOT_GIVEN,
+        since: Union[str, NotGiven] = NOT_GIVEN,
+        until: Union[str, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> WafEventList:
+        """List a load balancer's WAF events.
+
+        ``GET /load-balancers/{load_balancer_id}/waf-events``
+
+        Args:
+          load_balancer_id: The load balancer's id (`lb_…`).
+          limit: Events per page, 1 to 200; 50 when left out.
+          cursor: The `next_cursor` of the previous page, with the same filters.
+          action: Only `blocked` or only `detected` events.
+          rule_id: Only this rule's matches, such as `942100`.
+          client_ip: Only this visitor's address (IPv4 or IPv6).
+          since: Only events at or after this RFC 3339 time.
+          until: Only events before this RFC 3339 time.
+        """
+        return cast(
+            "WafEventList",
+            await self._client.request(
+                "GET",
+                f"/load-balancers/{path_param(load_balancer_id)}/waf-events",
+                query=merge_params(
+                    {
+                        "limit": limit,
+                        "cursor": cursor,
+                        "action": action,
+                        "rule_id": rule_id,
+                        "client_ip": client_ip,
+                        "since": since,
+                        "until": until,
+                    },
+                    extra_query,
+                ),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_all_waf_events(
+        self,
+        load_balancer_id: str,
+        *,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        action: Union[Literal["blocked", "detected"], NotGiven] = NOT_GIVEN,
+        rule_id: Union[int, NotGiven] = NOT_GIVEN,
+        client_ip: Union[str, NotGiven] = NOT_GIVEN,
+        since: Union[str, NotGiven] = NOT_GIVEN,
+        until: Union[str, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AsyncIterator[WafEvent]:
+        """List a load balancer's WAF events, following ``next_cursor`` through every page.
+
+        ``GET /load-balancers/{load_balancer_id}/waf-events``
+
+        Args:
+          load_balancer_id: The load balancer's id (`lb_…`).
+          limit: Events per page, 1 to 200; 50 when left out.
+          action: Only `blocked` or only `detected` events.
+          rule_id: Only this rule's matches, such as `942100`.
+          client_ip: Only this visitor's address (IPv4 or IPv6).
+          since: Only events at or after this RFC 3339 time.
+          until: Only events before this RFC 3339 time.
+        """
+        return self._client._paginate(
+            f"/load-balancers/{path_param(load_balancer_id)}/waf-events",
+            query=merge_params(
+                {
+                    "limit": limit,
+                    "action": action,
+                    "rule_id": rule_id,
+                    "client_ip": client_ip,
+                    "since": since,
+                    "until": until,
+                },
+                extra_query,
+            ),
+            extra_headers=extra_headers,
+            timeout=timeout,
         )
 
 
@@ -5396,7 +5978,7 @@ class AsyncDatabasesResource(AsyncDatabaseOrderWaiter):
         self,
         *,
         name: str,
-        engine: Literal["postgresql", "mysql", "mariadb"],
+        engine: Literal["postgresql", "mysql", "mariadb", "valkey"],
         version: str,
         plan_slug: str,
         zone_id: str,
@@ -5437,6 +6019,10 @@ class AsyncDatabasesResource(AsyncDatabaseOrderWaiter):
         audit_logging_enabled: Union[bool, NotGiven] = NOT_GIVEN,
         iam_auth_enabled: Union[bool, NotGiven] = NOT_GIVEN,
         auto_pause_minutes: Union[int, NotGiven] = NOT_GIVEN,
+        eviction_policy: Union[
+            Literal["noeviction", "allkeys-lru", "volatile-lru", "allkeys-lfu", "volatile-lfu", "volatile-ttl"],
+            NotGiven,
+        ] = NOT_GIVEN,
         idempotency_key: Optional[str] = None,
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
@@ -5449,7 +6035,8 @@ class AsyncDatabasesResource(AsyncDatabaseOrderWaiter):
 
         Args:
           name: 1 to 255 characters, unique among your databases.
-          engine: `postgresql`, `mysql` or `mariadb`; see `GET /public/v1/database-engines`.
+          engine: `postgresql`, `mysql`, `mariadb` or `valkey`; see `GET
+              /public/v1/database-engines`.
           version: A version line offered for `engine` in `zone_id`, from `GET
               /public/v1/database-engines`, e.g. `18` for PostgreSQL or `8.4` for MySQL.
           plan_slug: The size, from `GET /public/v1/plans`: its vCPU and memory, and its
@@ -5516,6 +6103,7 @@ class AsyncDatabasesResource(AsyncDatabaseOrderWaiter):
               token`.
           auto_pause_minutes: Stop the database after this many minutes with no connections:
               15 to 10080, or 0 (the default) to leave it running.
+          eviction_policy: Valkey only: what happens when the data reaches the memory limit.
         """
         return cast(
             "DatabaseOrderAccepted",
@@ -5567,6 +6155,7 @@ class AsyncDatabasesResource(AsyncDatabaseOrderWaiter):
                         "audit_logging_enabled": audit_logging_enabled,
                         "iam_auth_enabled": iam_auth_enabled,
                         "auto_pause_minutes": auto_pause_minutes,
+                        "eviction_policy": eviction_policy,
                     },
                     extra_body,
                 ),
@@ -5934,6 +6523,10 @@ class AsyncDatabasesResource(AsyncDatabaseOrderWaiter):
         iam_auth_enabled: Union[bool, NotGiven] = NOT_GIVEN,
         audit_logging_enabled: Union[bool, NotGiven] = NOT_GIVEN,
         auto_pause_minutes: Union[int, NotGiven] = NOT_GIVEN,
+        eviction_policy: Union[
+            Literal["noeviction", "allkeys-lru", "volatile-lru", "allkeys-lfu", "volatile-lfu", "volatile-ttl"],
+            NotGiven,
+        ] = NOT_GIVEN,
         publicly_accessible: Union[bool, NotGiven] = NOT_GIVEN,
         private_link_enabled: Union[bool, NotGiven] = NOT_GIVEN,
         idempotency_key: Optional[str] = None,
@@ -5966,6 +6559,7 @@ class AsyncDatabasesResource(AsyncDatabaseOrderWaiter):
               /public/v1/databases/{database_id}/logs?type=audit`).
           auto_pause_minutes: Stop the database after this many minutes with no connections:
               15 to 10080, or 0 to leave it running.
+          eviction_policy: Valkey only: the eviction policy.
           publicly_accessible: Reachable from the internet at `public_endpoint`, from the
               addresses its access rules allow.
         """
@@ -5994,6 +6588,7 @@ class AsyncDatabasesResource(AsyncDatabaseOrderWaiter):
                         "iam_auth_enabled": iam_auth_enabled,
                         "audit_logging_enabled": audit_logging_enabled,
                         "auto_pause_minutes": auto_pause_minutes,
+                        "eviction_policy": eviction_policy,
                         "publicly_accessible": publicly_accessible,
                         "private_link_enabled": private_link_enabled,
                     },
@@ -10378,6 +10973,9 @@ class AsyncCertificatesResource(AsyncCertificateWaiter):
 
         ``POST /certificates/{certificate_id}/export``
 
+        The answer's secret fields are left out of ``repr()``, ``str()`` and logs; read them by
+        key and store them in your secret store straight away.
+
         Args:
           certificate_id: The certificate's id (`cert_…`).
         """
@@ -12598,6 +13196,9 @@ class AsyncRegistryTokensResource(AsyncResource):
 
         ``POST /registry/tokens``
 
+        The answer's secret fields are left out of ``repr()``, ``str()`` and logs; read them by
+        key and store them in your secret store straight away.
+
         Args:
           repositories: Repository names in your namespace, such as `api/server`; left out
               or empty for all of them.
@@ -13969,6 +14570,9 @@ class AsyncObjectStorageKeysResource(AsyncResource):
         ``POST /object-storage/keys``
 
         Not replayed by the API, so it is sent once and not retried after an error.
+
+        The answer's secret fields are left out of ``repr()``, ``str()`` and logs; read them by
+        key and store them in your secret store straight away.
 
         Args:
           name: 1 to 64 letters, digits, `-`, `_` or `.`.
@@ -15740,6 +16344,496 @@ class AsyncBucketsResource(AsyncResource):
         )
 
 
+class AsyncTunnelsDomainsResource(AsyncResource):
+    """Your own host names on a tunnel, served once their DNS records are found."""
+
+    async def list(
+        self,
+        tunnel_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> TunnelCustomDomainList:
+        """List a tunnel's custom domains.
+
+        ``GET /tunnels/{tunnel_id}/domains``
+
+        Args:
+          tunnel_id: The tunnel's id, `tun_…`.
+        """
+        return cast(
+            "TunnelCustomDomainList",
+            await self._client.request(
+                "GET",
+                f"/tunnels/{path_param(tunnel_id)}/domains",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_all(
+        self,
+        tunnel_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AsyncIterator[TunnelCustomDomain]:
+        """List a tunnel's custom domains, following ``next_cursor`` through every page.
+
+        ``GET /tunnels/{tunnel_id}/domains``
+
+        Args:
+          tunnel_id: The tunnel's id, `tun_…`.
+        """
+        return self._client._paginate(
+            f"/tunnels/{path_param(tunnel_id)}/domains",
+            query=merge_params({}, extra_query),
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+
+    async def add(
+        self,
+        tunnel_id: str,
+        *,
+        hostname: str,
+        certificate_id: Union[str, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> TunnelCustomDomain:
+        """Add a custom domain.
+
+        ``POST /tunnels/{tunnel_id}/domains``
+
+        Args:
+          tunnel_id: The tunnel's id, `tun_…`.
+          certificate_id: An issued certificate covering the host name, `cert_…`.
+        """
+        return cast(
+            "TunnelCustomDomain",
+            await self._client.request(
+                "POST",
+                f"/tunnels/{path_param(tunnel_id)}/domains",
+                query=merge_params({}, extra_query),
+                body=merge_params({"hostname": hostname, "certificate_id": certificate_id}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def update(
+        self,
+        tunnel_id: str,
+        tunnel_domain_id: str,
+        *,
+        certificate_id: Optional[str],
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> TunnelCustomDomain:
+        """Attach or detach a certificate.
+
+        ``PATCH /tunnels/{tunnel_id}/domains/{tunnel_domain_id}``
+
+        Args:
+          tunnel_id: The tunnel's id, `tun_…`.
+          tunnel_domain_id: The custom domain's id, `tud_…`.
+        """
+        return cast(
+            "TunnelCustomDomain",
+            await self._client.request(
+                "PATCH",
+                f"/tunnels/{path_param(tunnel_id)}/domains/{path_param(tunnel_domain_id)}",
+                query=merge_params({}, extra_query),
+                body=merge_params({"certificate_id": certificate_id}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def remove(
+        self,
+        tunnel_id: str,
+        tunnel_domain_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> None:
+        """Remove a custom domain.
+
+        ``DELETE /tunnels/{tunnel_id}/domains/{tunnel_domain_id}``
+
+        Args:
+          tunnel_id: The tunnel's id, `tun_…`.
+          tunnel_domain_id: The custom domain's id, `tud_…`.
+        """
+        await self._client.request(
+            "DELETE",
+            f"/tunnels/{path_param(tunnel_id)}/domains/{path_param(tunnel_domain_id)}",
+            query=merge_params({}, extra_query),
+            idempotency_key=idempotency_key,
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+        return None
+
+    async def verify(
+        self,
+        tunnel_id: str,
+        tunnel_domain_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> TunnelCustomDomain:
+        """Check a custom domain's records now.
+
+        ``POST /tunnels/{tunnel_id}/domains/{tunnel_domain_id}/verify``
+
+        Args:
+          tunnel_id: The tunnel's id, `tun_…`.
+          tunnel_domain_id: The custom domain's id, `tud_…`.
+        """
+        return cast(
+            "TunnelCustomDomain",
+            await self._client.request(
+                "POST",
+                f"/tunnels/{path_param(tunnel_id)}/domains/{path_param(tunnel_domain_id)}/verify",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
+class AsyncTunnelsCredentialsResource(AsyncResource):
+    """Credentials the pantech-tunnel client logs in with. A new credential's secret is shown once and never sent again."""
+
+    async def list(
+        self,
+        *,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        cursor: Union[str, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> TunnelCredentialList:
+        """List tunnel credentials.
+
+        ``GET /tunnel-credentials``
+
+        Args:
+          limit: Items per page, 1 to 100.
+          cursor: The previous page's `next_cursor`, to get the next page.
+        """
+        return cast(
+            "TunnelCredentialList",
+            await self._client.request(
+                "GET",
+                "/tunnel-credentials",
+                query=merge_params({"limit": limit, "cursor": cursor}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_all(
+        self,
+        *,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AsyncIterator[TunnelCredential]:
+        """List tunnel credentials, following ``next_cursor`` through every page.
+
+        ``GET /tunnel-credentials``
+
+        Args:
+          limit: Items per page, 1 to 100.
+        """
+        return self._client._paginate(
+            "/tunnel-credentials",
+            query=merge_params({"limit": limit}, extra_query),
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+
+    async def create(
+        self,
+        *,
+        name: str,
+        enrollment: Union[bool, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> CreatedTunnelCredential:
+        """Create a tunnel credential.
+
+        ``POST /tunnel-credentials``
+
+        Not replayed by the API, so it is sent once and not retried after an error.
+
+        The answer's secret fields are left out of ``repr()``, ``str()`` and logs; read them by
+        key and store them in your secret store straight away.
+
+        Args:
+          enrollment: A one-time login code instead of the secret.
+        """
+        return cast(
+            "CreatedTunnelCredential",
+            hide_secret(
+                await self._client.request(
+                    "POST",
+                    "/tunnel-credentials",
+                    query=merge_params({}, extra_query),
+                    body=merge_params({"name": name, "enrollment": enrollment}, extra_body),
+                    idempotency_key=idempotency_key,
+                    no_replay=True,
+                    extra_headers=extra_headers,
+                    timeout=timeout,
+                )
+            ),
+        )
+
+    async def revoke(
+        self,
+        tunnel_credential_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> None:
+        """Revoke a tunnel credential.
+
+        ``DELETE /tunnel-credentials/{tunnel_credential_id}``
+
+        Args:
+          tunnel_credential_id: The credential's id, `tuc_…`.
+        """
+        await self._client.request(
+            "DELETE",
+            f"/tunnel-credentials/{path_param(tunnel_credential_id)}",
+            query=merge_params({}, extra_query),
+            idempotency_key=idempotency_key,
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+        return None
+
+
+class AsyncTunnelsResource(AsyncResource):
+    """Pantech Tunnel: a public HTTPS address for a service on your own machine, without opening a port. The pantech-tunnel client connects out and traffic comes back through it."""
+
+    domains: AsyncTunnelsDomainsResource
+    credentials: AsyncTunnelsCredentialsResource
+
+    def __init__(self, client: AsyncAPIClient) -> None:
+        super().__init__(client)
+        self.domains = AsyncTunnelsDomainsResource(client)
+        self.credentials = AsyncTunnelsCredentialsResource(client)
+
+    async def list(
+        self,
+        *,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        cursor: Union[str, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> TunnelList:
+        """List tunnels.
+
+        ``GET /tunnels``
+
+        Args:
+          limit: Items per page, 1 to 100.
+          cursor: The previous page's `next_cursor`, to get the next page.
+        """
+        return cast(
+            "TunnelList",
+            await self._client.request(
+                "GET",
+                "/tunnels",
+                query=merge_params({"limit": limit, "cursor": cursor}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_all(
+        self,
+        *,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AsyncIterator[Tunnel]:
+        """List tunnels, following ``next_cursor`` through every page.
+
+        ``GET /tunnels``
+
+        Args:
+          limit: Items per page, 1 to 100.
+        """
+        return self._client._paginate(
+            "/tunnels", query=merge_params({"limit": limit}, extra_query), extra_headers=extra_headers, timeout=timeout
+        )
+
+    async def create(
+        self,
+        *,
+        name: Union[str, NotGiven] = NOT_GIVEN,
+        description: Union[str, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Tunnel:
+        """Reserve a tunnel.
+
+        ``POST /tunnels``
+
+        Args:
+          name: Left out: a random name.
+        """
+        return cast(
+            "Tunnel",
+            await self._client.request(
+                "POST",
+                "/tunnels",
+                query=merge_params({}, extra_query),
+                body=merge_params({"name": name, "description": description}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def get(
+        self,
+        tunnel_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Tunnel:
+        """Get a tunnel.
+
+        ``GET /tunnels/{tunnel_id}``
+
+        Args:
+          tunnel_id: The tunnel's id, `tun_…`.
+        """
+        return cast(
+            "Tunnel",
+            await self._client.request(
+                "GET",
+                f"/tunnels/{path_param(tunnel_id)}",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def update(
+        self,
+        tunnel_id: str,
+        *,
+        description: str,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Tunnel:
+        """Change a tunnel.
+
+        ``PATCH /tunnels/{tunnel_id}``
+
+        Args:
+          tunnel_id: The tunnel's id, `tun_…`.
+        """
+        return cast(
+            "Tunnel",
+            await self._client.request(
+                "PATCH",
+                f"/tunnels/{path_param(tunnel_id)}",
+                query=merge_params({}, extra_query),
+                body=merge_params({"description": description}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def delete(
+        self,
+        tunnel_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> None:
+        """Delete a tunnel.
+
+        ``DELETE /tunnels/{tunnel_id}``
+
+        Args:
+          tunnel_id: The tunnel's id, `tun_…`.
+        """
+        await self._client.request(
+            "DELETE",
+            f"/tunnels/{path_param(tunnel_id)}",
+            query=merge_params({}, extra_query),
+            idempotency_key=idempotency_key,
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+        return None
+
+    async def get_summary(
+        self,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> TunnelSummary:
+        """Tunnel usage and setup.
+
+        ``GET /tunnel-summary``
+        """
+        return cast(
+            "TunnelSummary",
+            await self._client.request(
+                "GET",
+                "/tunnel-summary",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
 class AsyncOperationsResource(AsyncOperationsWaiter):
     """Follow asynchronous changes."""
 
@@ -15817,6 +16911,7 @@ class AsyncResources:
     domains: AsyncDomainsResource
     object_storage: AsyncObjectStorageResource
     buckets: AsyncBucketsResource
+    tunnels: AsyncTunnelsResource
     operations: AsyncOperationsResource
 
     def _init_resources(self, client: AsyncAPIClient) -> None:
@@ -15846,4 +16941,5 @@ class AsyncResources:
         self.domains = AsyncDomainsResource(client)
         self.object_storage = AsyncObjectStorageResource(client)
         self.buckets = AsyncBucketsResource(client)
+        self.tunnels = AsyncTunnelsResource(client)
         self.operations = AsyncOperationsResource(client)
