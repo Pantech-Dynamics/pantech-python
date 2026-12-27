@@ -6,6 +6,67 @@ All notable changes to the `pantech` package. The newest version heading
 
 ## Unreleased
 
+- Functions: `runtime` accepts `"go1.27"` (Go 1.27); `"go1.25"` is deprecated but still deploys. `FunctionVersion` has `runtime_notice`, the API's notice on a version whose runtime is deprecated.
+
+## 0.17.0 (2026-12-27)
+
+### Security
+
+- Security: response bodies are read as a stream and capped at `max_response_bytes` (default 32 MiB, as in the Go
+  and JavaScript SDKs; measured after decompression): a larger one is abandoned once past the limit and raises
+  `PantechError`. Error bodies are read up to 1 MiB. Redirects are never followed, even with an `http_client` set
+  to follow them; a `3xx` raises `APIError` explaining why.
+
+- Custom images: `catalog.get_image`, `catalog.create_image` (from a stopped instance or a snapshot of its main
+  disk), `catalog.update_image` and `catalog.delete_image`; `catalog.list_images(visibility=...)` (`all`, `public`
+  or `private`). `Image` carries `visibility`, `owner`, `status`, `size_bytes`, `min_disk_gb`, `description`, its
+  source ids and `created_at`. `instances.create` and `instances.rebuild` take `image_id` (instead of `image_slug`)
+  and an optional first-boot `user_data` script; `Instance` reports `custom_image_id` and `user_data_present` (the
+  script is never shown back).
+- One-click apps: `catalog.list_apps` and `catalog.get_app`; `instances.create` takes `app_slug` and
+  `app_settings`; `instances.app.get`, `instances.app.open_admin` and `instances.app.reveal_credentials`. The admin
+  password is returned once: the call sends no Idempotency-Key, is never retried, and `repr()` shows `<hidden>`.
+- One-click apps in a VPC subnet: `instances.app.add_subnet_rules(instance_id, acknowledge_subnet_wide=True)` adds
+  the subnet rules an app still needs, after you confirm that a subnet rule admits traffic to every server in the
+  subnet (a required keyword, never defaulted); Pantech never changes subnet rules by itself. `InstanceApp` carries
+  `subnet_id`, `subnet_access`, `required_subnet_rules` (`InstanceAppSubnetRule`) and `added_subnet_rule_ids`.
+  `APP_ERROR_CODES` gains `SUBNET_WIDE_ACKNOWLEDGEMENT_REQUIRED`, `APP_NOT_IN_VPC`, `APP_SERVER_NOT_ACTIVE`,
+  `FIREWALL_RULES_NOT_SUPPORTED` and `RULE_NUMBER_TAKEN`. The README explains the release-then-delete of a VPC app
+  instance with a public IP.
+- `tunnels.domains.verify` may raise `TUNNEL_DOMAIN_TAKEN`, and a secret credential's `login_command` never carries
+  the secret (it stays hidden from `repr()` and logs).
+- Pantech Tunnel: `tunnels.list`, `list_all`, `create`, `get`, `update`, `delete` and `get_summary`;
+  `tunnels.domains.list`, `list_all`, `add`, `update`, `verify` and `remove`; `tunnels.credentials.list`,
+  `list_all`, `create` (never retried; `secret`, `enrollment_code` and `login_command` are hidden from `repr()` and
+  logs) and `revoke`.
+- Load balancer security: `load_balancers.set_security` (WAF, rate limits, IP allow and deny lists, country
+  rules, trusted proxies and managed source ranges), `load_balancers.list_waf_events` and `list_all_waf_events`;
+  `catalog.get_ip_preset(name)`. `LoadBalancer` carries `appliance`, `security` and `waf_status`;
+  `load_balancers.create` takes `security`; a security group rule takes `source_preset`.
+- Managed Valkey: the `valkey` database engine, `eviction_policy` on create, update and the database, the
+  database's `connection_uri`, and the engine catalogue's `eviction_policies` and `default_eviction_policy`.
+- Pricing: `catalog.get_rate_card()`; `catalog.estimate_price` prices databases, Kubernetes clusters, load
+  balancers, object storage, functions, DNS zones and public IPs, with `include_vat`, and answers `total_minor`,
+  `vat` and `unpriced_lines`. `catalog.list_disk_offerings` and `quote_disk_offering` take `currency`; offerings
+  carry `monthly_price_minor` and `price_per_gb_hour_micros`.
+- IAM: `pol_pantech_tunnel_manager`, `pol_pantech_registry_admin` and `pol_pantech_webhook_manager` in
+  `iam.MANAGED_POLICY_IDS`; `iam.actions.list()` entries carry `destructive`. New actions such as `images:Create`,
+  `tunnels:ManageCredentials`, `load_balancers:UpdateSecurity`, `load_balancers:ReadWafEvents` and
+  `instances:AppCredentials` can be named in statements.
+- Errors: `GoneError` for `410` (`APP_CREDENTIALS_ALREADY_SHOWN`). Typed codes with their sets: `ImageErrorCode` /
+  `IMAGE_ERROR_CODES`, `AppErrorCode` / `APP_ERROR_CODES`, `TunnelErrorCode` / `TUNNEL_ERROR_CODES`
+  (`TUNNELS_NOT_ENABLED` while the preview is off), `LoadBalancerErrorCode` / `LOAD_BALANCER_ERROR_CODES` (including
+  the per-field `INVALID_NAME`, `INVALID_ALGORITHM`, `INVALID_PORT`, `INVALID_CIDR`, `TOO_MANY_CIDRS` and
+  `IPV6_NOT_SUPPORTED`), `DatabaseEngineErrorCode` / `DATABASE_ENGINE_ERROR_CODES` and `PricingErrorCode` /
+  `PRICING_ERROR_CODES`.
+- The API now treats `Idempotency-Key` as optional on a DELETE. The SDK keeps sending one, so a retried delete is
+  still answered from the first attempt; nothing changes for callers.
+- Generated docstrings of calls that return a secret say so, and say that the secret is hidden from `repr()`.
+- Generated secrets in other responses are now hidden from `repr()`, `str()` and logs too: the admin `password`
+  from `databases.create`, `databases.reset_password` and `databases.create_replica`, the `token` from
+  `databases.create_temporary_login` and the `key` from `functions.keys.create`. `result["password"]` and
+  `json.dumps(result)` still read it.
+- Webhooks: the `image.*` and `tunnel.*` event types are documented in the README.
 - `storage_tier` and `provisioned_iops` are removed from `databases.create` and the database types, and `provisioned_iops` from the engine catalogue's storage: the provisioned-IOPS storage tier is no longer offered.
 
 ## 0.16.0 (2026-12-21)

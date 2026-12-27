@@ -8,8 +8,17 @@ from typing import Any, Dict, List, Literal, Optional, TypedDict
 __all__ = [
     "AbortBucketMultipartUploadBody",
     "Accepted",
+    "AddInstanceAppSubnetRulesBody",
+    "AddTunnelDomainRequest",
     "AddressRotation",
     "AddressRotationEvent",
+    "App",
+    "AppCredentials",
+    "AppLicence",
+    "AppList",
+    "AppMinimums",
+    "AppPort",
+    "AppSettings",
     "ApplyKubernetesManifestBody",
     "ApplyKubernetesManifestResponse",
     "ApplyKubernetesManifestResponseResourcesItem",
@@ -107,6 +116,8 @@ __all__ = [
     "CreateFunctionScheduleRequest",
     "CreateGoalRequest",
     "CreateIamTeamRequest",
+    "CreateImageRequest",
+    "CreateImageRequestSource",
     "CreateInstanceRequest",
     "CreateInstanceRequestAddressRotation",
     "CreateKubernetesClusterRequest",
@@ -124,12 +135,15 @@ __all__ = [
     "CreateSecurityGroupRequest",
     "CreateSnapshotRequest",
     "CreateSubnetRequest",
+    "CreateTunnelCredentialRequest",
+    "CreateTunnelRequest",
     "CreateVolumeRequest",
     "CreateWebhookRequest",
     "CreatedBucket",
     "CreatedFunction",
     "CreatedFunctionKey",
     "CreatedObjectStorageKey",
+    "CreatedTunnelCredential",
     "CreditOutlook",
     "CreditPurchase",
     "CreditPurchaseReceipt",
@@ -296,6 +310,9 @@ __all__ = [
     "InstanceAccessSourcesItem",
     "InstanceActivity",
     "InstanceActivityProgramsItem",
+    "InstanceApp",
+    "InstanceAppPortsItem",
+    "InstanceAppSubnetRule",
     "InstanceInsightMoney",
     "InstanceInsightPlan",
     "InstanceList",
@@ -307,6 +324,7 @@ __all__ = [
     "InstanceSizingSuggestion",
     "InstanceSizingUsage",
     "InstanceSpec",
+    "IpPreset",
     "IssueVolumeKeyCredentialResponse",
     "Kubeconfig",
     "KubernetesAutoscaling",
@@ -353,8 +371,16 @@ __all__ = [
     "ListKubernetesClusterNodesResponseNodesItem",
     "ListSharedBucketsResponse",
     "LoadBalancer",
+    "LoadBalancerAppliance",
+    "LoadBalancerGeoRules",
     "LoadBalancerList",
     "LoadBalancerMember",
+    "LoadBalancerRateLimit",
+    "LoadBalancerSecurity",
+    "LoadBalancerTrustedProxies",
+    "LoadBalancerWaf",
+    "LoadBalancerWafExclusion",
+    "LoadBalancerWafStatus",
     "Me",
     "MeApiKey",
     "MeApiKeyKeyPolicy",
@@ -406,13 +432,29 @@ __all__ = [
     "PresignBucketObjectUploadBody",
     "PresignBucketObjectUploadResponse",
     "PreviewKubernetesMoveRequest",
+    "PricingAmount",
+    "PricingCurrencyAmount",
     "PricingEstimate",
+    "PricingEstimateDatabasesItem",
+    "PricingEstimateDnsZones",
     "PricingEstimateExtraStorageGb",
+    "PricingEstimateFunctions",
+    "PricingEstimateKubernetesClustersItem",
+    "PricingEstimateLoadBalancersItem",
     "PricingEstimateMachinesItem",
     "PricingEstimateNetworks",
+    "PricingEstimateObjectStorage",
+    "PricingEstimatePublicIps",
     "PricingEstimateRequest",
+    "PricingEstimateRequestDatabasesItem",
+    "PricingEstimateRequestFunctions",
+    "PricingEstimateRequestKubernetesClustersItem",
+    "PricingEstimateRequestLoadBalancersItem",
     "PricingEstimateRequestMachinesItem",
+    "PricingEstimateRequestObjectStorage",
     "PricingEstimateSnapshotGb",
+    "PricingEstimateUnpricedLinesItem",
+    "PricingEstimateVat",
     "Problem",
     "ProblemErrorsItem",
     "PublicIP",
@@ -442,6 +484,11 @@ __all__ = [
     "PutObjectLockResponse",
     "PutSnapshotScheduleRequest",
     "QuoteDiskOfferingResponse",
+    "RateCard",
+    "RateCardMetersItem",
+    "RateCardMetersItemPricesItem",
+    "RateCardPlansItem",
+    "RateCardPlansItemPricesItem",
     "RebuildRequest",
     "Receipt",
     "ReceiptFactsItem",
@@ -529,6 +576,19 @@ __all__ = [
     "TLDOfferList",
     "ToggleKubernetesAddonRequest",
     "TransferDomainRequest",
+    "Tunnel",
+    "TunnelConnection",
+    "TunnelCredential",
+    "TunnelCredentialList",
+    "TunnelCustomDomain",
+    "TunnelCustomDomainList",
+    "TunnelDNSRecord",
+    "TunnelDomainSummary",
+    "TunnelEdge",
+    "TunnelList",
+    "TunnelSummary",
+    "TunnelSummaryPrices",
+    "TunnelTraffic",
     "UpdateBucketDomainBody",
     "UpdateBucketNotificationBody",
     "UpdateBucketRequest",
@@ -546,11 +606,14 @@ __all__ = [
     "UpdateGoalRequest",
     "UpdateIamSettingsRequest",
     "UpdateIamTeamRequest",
+    "UpdateImageRequest",
     "UpdateKubernetesClusterRequest",
     "UpdateLoadBalancerRequest",
     "UpdateMigrationItemRequest",
     "UpdateObjectStorageSettingsRequest",
     "UpdateRegistryRepositoryRequest",
+    "UpdateTunnelDomainRequest",
+    "UpdateTunnelRequest",
     "UpdateWebhookRequest",
     "UpdatedBucket",
     "UpgradeDatabaseMajorVersionBody",
@@ -568,6 +631,8 @@ __all__ = [
     "VolumeEncryption",
     "VolumeList",
     "VolumeMonthlyCost",
+    "WafEvent",
+    "WafEventList",
     "Webhook",
     "WebhookDelivery",
     "WebhookDeliveryDetail",
@@ -578,6 +643,184 @@ __all__ = [
     "WebhookList",
     "WebhookWithSecret",
 ]
+
+
+class TunnelConnection(TypedDict):
+    # The edge the client is connected to.
+    edge: str
+    client_version: Optional[str]
+    os: Optional[str]
+    arch: Optional[str]
+    # The client's public IP address.
+    client_address: Optional[str]
+    connected_at: str
+
+
+class TunnelTraffic(TypedDict):
+    bytes_in: int
+    bytes_out: int
+    requests: int
+
+
+class TunnelDomainSummary(TypedDict):
+    id: str
+    hostname: str
+    # `pending_verification`, `verified` or `failed`.
+    status: str
+    # Verified with a certificate attached: the edges serve it.
+    serving: bool
+
+
+class Tunnel(TypedDict):
+    # `tun_…`
+    id: str
+    name: str
+    hostname: str
+    url: str
+    description: str
+    # `online` (a client is connected), `offline` or `taken_down`.
+    status: str
+    # Why Pantech took the tunnel down.
+    takedown_reason: Optional[str]
+    connections: List[TunnelConnection]
+    last_seen_at: Optional[str]
+    traffic_this_month: TunnelTraffic
+    custom_domains: List[TunnelDomainSummary]
+    run_command: str
+    created_at: str
+
+
+class TunnelList(TypedDict):
+    data: List[Tunnel]
+    next_cursor: Optional[str]
+
+
+class CreateTunnelRequest(TypedDict, total=False):
+    # Left out: a random name.
+    name: str
+    description: str
+
+
+class UpdateTunnelRequest(TypedDict):
+    description: str
+
+
+class TunnelDNSRecord(TypedDict):
+    type: Literal["CNAME", "TXT"]
+    name: str
+    value: str
+    found: bool
+
+
+class TunnelCustomDomain(TypedDict):
+    # `tud_…`
+    id: str
+    tunnel_id: str
+    hostname: str
+    # `pending_verification`, `verified` or `failed`.
+    status: str
+    serving: bool
+    records: List[TunnelDNSRecord]
+    certificate_id: Optional[str]
+    verified_at: Optional[str]
+    verification_deadline_at: Optional[str]
+    created_at: str
+
+
+class TunnelCustomDomainList(TypedDict):
+    data: List[TunnelCustomDomain]
+    next_cursor: Optional[str]
+
+
+class _AddTunnelDomainRequestRequired(TypedDict):
+    hostname: str
+
+
+class AddTunnelDomainRequest(_AddTunnelDomainRequestRequired, total=False):
+    # An issued certificate covering the host name, `cert_…`.
+    certificate_id: str
+
+
+class UpdateTunnelDomainRequest(TypedDict):
+    certificate_id: Optional[str]
+
+
+class TunnelCredential(TypedDict):
+    # `tuc_…`
+    id: str
+    name: str
+    # `pending_enrollment`, `active` or `revoked`.
+    status: str
+    enrollment_expires_at: Optional[str]
+    last_used_at: Optional[str]
+    created_at: str
+    revoked_at: Optional[str]
+
+
+class TunnelCredentialList(TypedDict):
+    data: List[TunnelCredential]
+    next_cursor: Optional[str]
+
+
+class _CreateTunnelCredentialRequestRequired(TypedDict):
+    name: str
+
+
+class CreateTunnelCredentialRequest(_CreateTunnelCredentialRequestRequired, total=False):
+    # A one-time login code instead of the secret.
+    enrollment: bool
+
+
+class CreatedTunnelCredential(TypedDict):
+    id: str
+    name: str
+    status: str
+    enrollment_expires_at: Optional[str]
+    last_used_at: Optional[str]
+    created_at: str
+    revoked_at: Optional[str]
+    # `ptc_…`, shown only here.
+    secret: Optional[str]
+    # `XXXXX-XXXXX`, shown only here, valid 15 minutes.
+    enrollment_code: Optional[str]
+    # A command that logs this machine in.
+    login_command: str
+
+
+class TunnelEdge(TypedDict):
+    id: str
+    address: str
+
+
+class TunnelSummaryPrices(TypedDict):
+    """The current prices in the organization's currency; null while tunnels are not priced."""
+
+    currency: Literal["NGN", "USD"]
+    # One tunnel beyond the free one for a month, in minor units.
+    extra_tunnel_monthly_minor: int
+    # One GB (1,024 MiB) beyond the free 10 GB, in millionths of the minor unit.
+    data_per_gb_micros: int
+
+
+class TunnelSummary(TypedDict):
+    domain: str
+    edges: List[TunnelEdge]
+    client_download_url: Optional[str]
+    period_start: str
+    period_end: str
+    tunnels: int
+    free_tunnels: int
+    billable_tunnels: int
+    max_tunnels: int
+    data_bytes: int
+    free_data_bytes: int
+    billable_data_bytes: int
+    # Billing is not set up: tunnels stop at the free data.
+    data_capped: bool
+    # Browsers see a warning page before a tunnel's site.
+    interstitial: bool
+    # The current prices in the organization's currency; null while tunnels are not priced.
+    prices: Optional[TunnelSummaryPrices]
 
 
 class _StartServerCopyRequestRequired(TypedDict):
@@ -1206,11 +1449,18 @@ class _CreateInstanceRequestRequired(TypedDict):
     name: str
     # The size, from `GET /public/v1/plans`.
     plan_slug: str
-    # The operating system, from `GET /public/v1/images`.
-    image_slug: str
 
 
 class CreateInstanceRequest(_CreateInstanceRequestRequired, total=False):
+    # The operating system, from `GET /public/v1/images`.
+    image_slug: str
+    # Instead of `image_slug`: an image's `id` from `GET /public/v1/images`.
+    image_id: str
+    # Optional cloud-init user data, run on the instance's first boot.
+    user_data: str
+    # Optional: install a one-click app from `GET /public/v1/apps` at first boot.
+    app_slug: str
+    app_settings: AppSettings
     # Optional. `true` creates the encrypted version of `image_slug`: the disk is encrypted on
     # first boot with a key held by Pantech's key servers, and the instance needs outbound
     # access to them at every boot (the platform keeps that open).
@@ -1288,6 +1538,8 @@ class CreateLoadBalancerRequest(_CreateLoadBalancerRequestRequired, total=False)
     cidr_list: List[str]
     # Instances to spread traffic across (at most 50).
     instance_ids: List[str]
+    # Security settings (`https` appliance load balancers only).
+    security: LoadBalancerSecurity
 
 
 class Function(TypedDict):
@@ -1367,7 +1619,16 @@ class DeployFunctionRequestSource(TypedDict):
 class _DeployFunctionRequestRequired(TypedDict):
     # The language runtime and version.
     runtime: Literal[
-        "nodejs22", "nodejs24", "python3.12", "python3.13", "python3.14", "bun1.3", "go1.25", "ruby3.3", "php8.4"
+        "nodejs22",
+        "nodejs24",
+        "python3.12",
+        "python3.13",
+        "python3.14",
+        "bun1.3",
+        "go1.25",
+        "go1.27",
+        "ruby3.3",
+        "php8.4",
     ]
 
 
@@ -1394,7 +1655,16 @@ class DeployFunctionRequest(_DeployFunctionRequestRequired, total=False):
 class _DeployFunctionSettingsRequired(TypedDict):
     # The language runtime and version.
     runtime: Literal[
-        "nodejs22", "nodejs24", "python3.12", "python3.13", "python3.14", "bun1.3", "go1.25", "ruby3.3", "php8.4"
+        "nodejs22",
+        "nodejs24",
+        "python3.12",
+        "python3.13",
+        "python3.14",
+        "bun1.3",
+        "go1.25",
+        "go1.27",
+        "ruby3.3",
+        "php8.4",
     ]
 
 
@@ -1455,7 +1725,7 @@ class _BucketRequired(TypedDict):
     name: str
     # The region code.
     region: str
-    # The S3 endpoint to send requests to, path-style: `<endpoint>/<name>/<key>`.
+    # The S3 endpoint to send requests to.
     endpoint: str
     # Your own limit on the bucket's stored bytes; 0 is none.
     quota_bytes: int
@@ -1768,7 +2038,16 @@ class FunctionVersion(TypedDict):
     number: int
     # The language runtime and version.
     runtime: Literal[
-        "nodejs22", "nodejs24", "python3.12", "python3.13", "python3.14", "bun1.3", "go1.25", "ruby3.3", "php8.4"
+        "nodejs22",
+        "nodejs24",
+        "python3.12",
+        "python3.13",
+        "python3.14",
+        "bun1.3",
+        "go1.25",
+        "go1.27",
+        "ruby3.3",
+        "php8.4",
     ]
     # What is called on each request.
     handler: str
@@ -1790,6 +2069,9 @@ class FunctionVersion(TypedDict):
     created_at: str
     # When its build finished; null while building.
     finished_at: Optional[str]
+    # Set when the version's runtime is deprecated: deploys to it keep working, and this says
+    # which runtime to move to.
+    runtime_notice: Optional[str]
 
 
 class FunctionInvocationSummary(TypedDict):
@@ -1974,6 +2256,15 @@ class LoadBalancerMember(_LoadBalancerMemberRequired, total=False):
     instance_name: Optional[str]
 
 
+class LoadBalancerAppliance(TypedDict):
+    """The appliance VM; null for a `vpc_native` load balancer."""
+
+    vcpu: int
+    memory_mb: int
+    # Whether it can run the WAF: built for WAF, with at least 2 vCPUs.
+    waf_capable: bool
+
+
 class LoadBalancer(TypedDict):
     # e.g. `lb_...`.
     id: str
@@ -2011,6 +2302,126 @@ class LoadBalancer(TypedDict):
     # hex), to compare with the certificate's `fingerprint_sha256` after a renewal; null until
     # it first serves one.
     certificate_fingerprint_sha256: Optional[str]
+    security: LoadBalancerSecurity
+    # The appliance VM; null for a `vpc_native` load balancer.
+    appliance: Optional[LoadBalancerAppliance]
+    waf_status: LoadBalancerWafStatus
+
+
+class LoadBalancerSecurity(TypedDict, total=False):
+    """A load balancer's security settings (`https` appliance load balancers only)."""
+
+    waf: LoadBalancerWaf
+    # At most 10. Each limits requests from one visitor address (or address and path) over a
+    # sliding window.
+    rate_limits: List[LoadBalancerRateLimit]
+    # IPv4 addresses or blocks (at most 500) that country rules and rate limits never refuse.
+    ip_allow: List[str]
+    # IPv4 addresses or blocks (at most 500) always refused (`403`, reason `ip_denied`).
+    ip_deny: List[str]
+    geo: LoadBalancerGeoRules
+    trusted_proxies: LoadBalancerTrustedProxies
+    # Managed ranges added to `cidr_list` (the connection allow-list) and the appliance's
+    # firewall, kept current by the platform: `cloudflare` lets only Cloudflare connect.
+    cidr_presets: List[Literal["cloudflare"]]
+
+
+class LoadBalancerWaf(TypedDict, total=False):
+    """The web application firewall: the OWASP Core Rule Set, inspected on the load balancer."""
+
+    # `off`, `detect` (match and record, never refuse) or `block` (refuse a request the rules
+    # flag, `403` reason `waf_blocked`).
+    mode: Literal["off", "detect", "block"]
+    # The Core Rule Set paranoia level, 1 (default) to 4.
+    paranoia: int
+    # In `block` mode, answer `503` when the WAF engine does not answer.
+    fail_closed: bool
+    # How much of a request body is inspected, 1 to 64 KiB (default 16).
+    body_inspect_limit_kb: int
+    # Core Rule Set rules switched off everywhere (at most 100), such as `942190`.
+    disabled_rule_ids: List[int]
+    # Rules switched off for paths starting with a prefix (at most 50): the fix for a false
+    # positive on one part of your site.
+    exclusions: List[LoadBalancerWafExclusion]
+
+
+class LoadBalancerWafExclusion(TypedDict):
+    # Starts with `/`; at most 128 characters of letters, digits and `-._~/%:@!$&()*+,;=`.
+    path_prefix: str
+    rule_ids: List[int]
+
+
+class _LoadBalancerRateLimitRequired(TypedDict):
+    # Requests allowed per window, 1 to 100000.
+    requests: int
+    # The window, 1 to 3600 seconds.
+    window_seconds: int
+
+
+class LoadBalancerRateLimit(_LoadBalancerRateLimitRequired, total=False):
+    # Only requests whose path starts with this; null or left out is every path.
+    path_prefix: Optional[str]
+    # `ip` (default): count per visitor address.
+    key: Literal["ip", "ip_path"]
+    # `429` (default): answer `429` with `Retry-After`.
+    action: Literal["429", "deny"]
+
+
+class LoadBalancerGeoRules(TypedDict, total=False):
+    """Country rules, by the visitor's address (country data: IP to Country Lite by DB-IP, CC BY 4.0)."""
+
+    # ISO 3166-1 alpha-2 codes (at most 60) refused (`403`, reason `country_blocked`).
+    block_countries: List[str]
+    # ISO 3166-1 alpha-2 codes (at most 60); every other country is refused.
+    allow_countries: List[str]
+
+
+class LoadBalancerTrustedProxies(TypedDict, total=False):
+    """Proxies in front of the load balancer whose header carries the visitor's address."""
+
+    # `cloudflare` trusts Cloudflare's ranges (kept current, header `CF-Connecting-IP` by
+    # default); `none` (default) trusts only `cidrs`.
+    preset: Literal["none", "cloudflare"]
+    # Your own proxies' IPv4 addresses or blocks (at most 20).
+    cidrs: List[str]
+    # The header the visitor's address is in.
+    header: Optional[str]
+
+
+class LoadBalancerWafStatus(TypedDict):
+    # `off`; `pending` until the WAF engine is first seen; `active`; or `degraded` while it does
+    # not answer (requests pass uninspected unless `fail_closed`).
+    state: Literal["off", "pending", "active", "degraded"]
+    reported_at: Optional[str]
+    engine_down_since: Optional[str]
+
+
+class WafEvent(TypedDict):
+    id: str
+    occurred_at: str
+    rule_id: int
+    severity: str
+    message: str
+    # The request's path and query, cut at 512 characters.
+    uri: str
+    client_ip: Optional[str]
+    action: Literal["blocked", "detected"]
+    # The id a blocked visitor was shown.
+    request_id: Optional[str]
+
+
+class WafEventList(TypedDict):
+    data: List[WafEvent]
+    next_cursor: Optional[str]
+
+
+class IpPreset(TypedDict):
+    name: str
+    cidrs: List[str]
+    # When the ranges last changed.
+    updated_at: Optional[str]
+    # Where they are published.
+    source: str
 
 
 class LoadBalancerList(TypedDict):
@@ -2423,8 +2834,8 @@ class ChangeDatabasePasswordRequest(TypedDict):
 class _CreateDatabaseRequestRequired(TypedDict):
     # 1 to 255 characters, unique among your databases.
     name: str
-    # `postgresql`, `mysql` or `mariadb`; see `GET /public/v1/database-engines`.
-    engine: Literal["postgresql", "mysql", "mariadb"]
+    # `postgresql`, `mysql`, `mariadb` or `valkey`; see `GET /public/v1/database-engines`.
+    engine: Literal["postgresql", "mysql", "mariadb", "valkey"]
     # A version line offered for `engine` in `zone_id`, from `GET /public/v1/database-engines`,
     # e.g. `18` for PostgreSQL or `8.4` for MySQL.
     version: str
@@ -2527,6 +2938,8 @@ class CreateDatabaseRequest(_CreateDatabaseRequestRequired, total=False):
     # Stop the database after this many minutes with no connections: 15 to 10080, or 0 (the
     # default) to leave it running.
     auto_pause_minutes: int
+    # Valkey only: what happens when the data reaches the memory limit.
+    eviction_policy: Literal["noeviction", "allkeys-lru", "volatile-lru", "allkeys-lfu", "volatile-lfu", "volatile-ttl"]
 
 
 class _DatabaseRequired(TypedDict):
@@ -2647,6 +3060,11 @@ class _DatabaseRequired(TypedDict):
     auto_pause_minutes: int
     # When the database was paused because nobody was connected (`auto_pause_minutes`), or null.
     paused_at: Optional[str]
+    # Valkey only: the eviction policy, applied to the server within about 10 minutes of a
+    # change.
+    eviction_policy: Optional[str]
+    # Valkey only: `rediss://<admin_username>@<hostname>:<port>/0`.
+    connection_uri: Optional[str]
     # The admin login to connect as: the one chosen at create, or `dbadmin`.
     admin_username: str
     # Your security groups attached to the database, in the order attached (at most 5).
@@ -2660,8 +3078,8 @@ class _DatabaseRequired(TypedDict):
     id: str
     # Its name, unique among your databases.
     name: str
-    # `postgresql`, `mysql` or `mariadb`.
-    engine: Literal["postgresql", "mysql", "mariadb"]
+    # `postgresql`, `mysql`, `mariadb` or `valkey`.
+    engine: Literal["postgresql", "mysql", "mariadb", "valkey"]
     # The engine's version line, e.g. `18` or `8.4`.
     version: str
     # The TCP port to connect to: 5432 for PostgreSQL, 3306 for MySQL and MariaDB.
@@ -2782,14 +3200,19 @@ class DatabaseEngineStorageItem(TypedDict):
 
 
 class DatabaseEngine(TypedDict):
-    # The value `engine` takes in *Create a database*: `postgresql`, `mysql` or `mariadb`.
+    # The value `engine` takes in *Create a database*: `postgresql`, `mysql`, `mariadb` or
+    # `valkey`.
     engine: str
     # The engine's name for display.
     display_name: str
-    # The port its databases listen on: 5432 or 3306.
+    # The port its databases listen on: 5432, 3306 or 6379 (Valkey, TLS only).
     port: int
     # Whether a new database of this engine can be created with `encrypted: true`.
     encryption_available: bool
+    # Valkey: the eviction policies a database may use (`eviction_policy`).
+    eviction_policies: List[str]
+    # Valkey: the policy a new database gets when `eviction_policy` is left out (`noeviction`).
+    default_eviction_policy: Optional[str]
     # Whether a database of this engine can be restored from a snapshot or copied at a point in
     # time (`source_snapshot_id` or `restore_from_database_id` in *Create a database*).
     restore_available: bool
@@ -2972,11 +3395,16 @@ class _DiskOfferingRequired(TypedDict):
     name: str
     # When true, send `size_gb` on create; the price is then per GB.
     custom_size: bool
-    # `NGN` or `USD`: your organization's currency.
+    # `NGN` or `USD`: your organization's currency, or the one requested.
     currency: str
-    # Price per hour in minor units of `currency`: for the whole volume, or per GB for a custom-
-    # size offering.
+    # One hour in minor units of `currency`, rounded: for the whole volume, or per GB for a
+    # custom-size offering.
     hourly_price_minor: int
+    # A 730-hour month in minor units of `currency`: for the whole volume, or per GB for a
+    # custom-size offering.
+    monthly_price_minor: int
+    # The exact price of one GB-hour, in millionths of a minor unit.
+    price_per_gb_hour_micros: int
 
 
 class DiskOffering(_DiskOfferingRequired, total=False):
@@ -3128,6 +3556,202 @@ class Image(_ImageRequired, total=False):
     # not offered on (Ubuntu 20.04 and 22.04, CentOS Stream 9 and 10, Rocky Linux 8 and openSUSE
     # Leap 15.5).
     dynamic_ip_zones: List[str]
+    # `public` for a catalogue image, `private` for one of your organization's custom images.
+    visibility: Literal["public", "private"]
+    # `org` for a custom image; null for a catalogue image.
+    owner: Optional[str]
+    # A custom image's description; null for a catalogue image.
+    description: Optional[str]
+    # A custom image's status (launch from it once it is `available`); null for a catalogue
+    # image.
+    status: Optional[str]
+    # A custom image's stored size, which is billed (per GiB-month, rounded up to whole GiB, at
+    # the snapshot rate).
+    size_bytes: Optional[int]
+    # The smallest plan disk, in GB, a custom image fits on.
+    min_disk_gb: Optional[int]
+    # The instance a custom image was made from.
+    source_instance_id: Optional[str]
+    # The snapshot a custom image was made from.
+    source_snapshot_id: Optional[str]
+    # The catalogue image the custom image's source ran; its minimums and agent support apply.
+    source_image_id: Optional[str]
+    # When the custom image was requested; null for a catalogue image.
+    created_at: Optional[str]
+
+
+class CreateImageRequestSource(TypedDict, total=False):
+    """Exactly one of `instance_id` (a stopped instance) or `snapshot_id` (a snapshot of an instance's main disk)."""
+
+    instance_id: str
+    snapshot_id: str
+
+
+class _CreateImageRequestRequired(TypedDict):
+    # 1 to 64 characters, no leading or trailing spaces.
+    name: str
+    # Exactly one of `instance_id` (a stopped instance) or `snapshot_id` (a snapshot of an
+    # instance's main disk).
+    source: CreateImageRequestSource
+
+
+class CreateImageRequest(_CreateImageRequestRequired, total=False):
+    # Optional, at most 255 characters.
+    description: str
+
+
+class UpdateImageRequest(TypedDict, total=False):
+    name: str
+    description: str
+
+
+class AppList(TypedDict):
+    data: List[App]
+    # Always null: this list is returned whole.
+    next_cursor: Optional[str]
+
+
+class AppLicence(TypedDict):
+    # The app's licence (SPDX identifier where there is one).
+    name: str
+    url: str
+
+
+class AppMinimums(TypedDict):
+    """What the plan must have at least."""
+
+    vcpu: int
+    memory_mb: int
+    disk_gb: int
+
+
+class App(TypedDict):
+    # Send as `app_slug` in *Create an instance*.
+    slug: str
+    name: str
+    # The version Pantech installs, pinned and tested.
+    version: str
+    summary: str
+    description: str
+    category: str
+    licence: AppLicence
+    # The smallest plan the app was tested on.
+    min_plan_slug: str
+    # What the plan must have at least.
+    minimums: AppMinimums
+    # The only image the app installs on; *Create an instance* uses it when `image_slug` is left
+    # out.
+    image_slug: str
+    ports: List[AppPort]
+    # `preseeded`: installed with an administrator and a generated password shown once.
+    admin_mode: Literal["preseeded", "first_visitor"]
+    # `app_settings.admin_email` is required.
+    admin_email_required: bool
+    # `app_settings.domain` is accepted.
+    domain_supported: bool
+    # About how long the first-boot install takes.
+    install_minutes: int
+    docs_url: str
+    project_url: str
+
+
+class AppPort(TypedDict):
+    port: int
+    protocol: Literal["tcp"]
+    purpose: str
+    # The port of a `first_visitor` app's admin page, limited to your address until opened.
+    admin_page: bool
+
+
+class AppSettings(TypedDict, total=False):
+    """Settings for the app named by `app_slug`."""
+
+    # The administrator's email address: letters, digits and `. _ % + -` before the `@`.
+    admin_email: str
+    # Optional, for apps with `domain_supported`: the host name the app will be served at, used
+    # for its URLs and trusted hosts.
+    domain: str
+    # The public IPv4 address (or a /16 to /32 range) a `first_visitor` app's admin page and SSH
+    # answer until you open the page.
+    admin_access_cidr: str
+    # In a VPC subnet only: give the instance a static NAT public address once it runs, and add
+    # subnet rules for the app's ports.
+    public_ip: bool
+
+
+class InstanceAppPortsItem(TypedDict):
+    port: int
+    purpose: str
+    # Who the rule admits: `0.0.0.0/0` or your address.
+    source: str
+
+
+class InstanceApp(TypedDict):
+    instance_id: str
+    app_slug: str
+    app_name: str
+    app_version: str
+    admin_mode: Literal["preseeded", "first_visitor"]
+    # The login Pantech created (null when the app logs in by email or has no username).
+    admin_username: Optional[str]
+    admin_email: Optional[str]
+    domain: Optional[str]
+    # Where the app answers, once installed.
+    url: Optional[str]
+    # The generated password can still be shown, once.
+    password_available: bool
+    password_shown: bool
+    # Your address, which SSH and a locked admin page answer.
+    admin_access_cidr: Optional[str]
+    # The admin page answers everyone (always true for `preseeded` apps).
+    admin_open: bool
+    # Pantech created and manages this instance's own firewall for the app.
+    firewall_managed: bool
+    # In a VPC with `public_ip`: `pending` until the instance runs, then `requested` once the
+    # static NAT address is asked for; `failed` if it could not be done (add an address
+    # yourself).
+    public_ip_state: Literal["none", "pending", "requested", "failed"]
+    ports: List[InstanceAppPortsItem]
+    install_minutes: int
+    docs_url: Optional[str]
+    instance_state: Optional[str]
+    # The VPC subnet the instance is in; null outside a VPC.
+    subnet_id: Optional[str]
+    # VPC only. `configured_by_customer` when the subnet already admits every rule in
+    # `required_subnet_rules`; `not_configured` otherwise (or when the subnet's rules could not
+    # be read).
+    subnet_access: Optional[str]
+    # VPC only: the ingress rules the app needs on its subnet.
+    required_subnet_rules: Optional[List[InstanceAppSubnetRule]]
+    # Subnet rules Pantech added at your request with `POST
+    # /public/v1/instances/{instance_id}/app/subnet-rules`; they are removed when the instance
+    # is deleted.
+    added_subnet_rule_ids: List[str]
+
+
+class InstanceAppSubnetRule(TypedDict):
+    # A suggested free rule number (from 5000), null when the subnet already admits this rule.
+    number: Optional[int]
+    direction: Literal["ingress"]
+    protocol: Literal["tcp"]
+    port_start: int
+    port_end: int
+    # The CIDR the rule admits: `0.0.0.0/0` or your address.
+    source: str
+    action: Literal["allow"]
+    # What the port is for, e.g. `SSH` or `Web`.
+    purpose: str
+    # The subnet already admits this traffic: an allow rule covers it and no lower-numbered deny
+    # rule takes any of its source first.
+    present: bool
+
+
+class AppCredentials(TypedDict):
+    # The login (null when the app logs in by email: use `admin_email`).
+    username: Optional[str]
+    # The generated password.
+    password: str
+    url: Optional[str]
 
 
 class ImageList(TypedDict):
@@ -3202,6 +3826,10 @@ class Instance(_InstanceRequired, total=False):
     spec: Optional[InstanceSpec]
     # Why the last change failed, when it did; otherwise null.
     failure: Failure
+    # True when the instance was created, or last rebuilt, with `user_data`.
+    user_data_present: bool
+    # The custom image the instance boots from, or null.
+    custom_image_id: Optional[str]
     # When it was created (RFC 3339, UTC).
     created_at: Optional[str]
     # When it last changed (RFC 3339, UTC).
@@ -3681,6 +4309,88 @@ class PricingEstimateSnapshotGb(_PricingEstimateSnapshotGbRequired, total=False)
     amount_minor: Optional[int]
 
 
+class PricingEstimateObjectStorage(TypedDict):
+    """Object storage, when requested."""
+
+    storage_gb: int
+    egress_gb: int
+    write_requests: int
+    read_requests: int
+    storage: PricingAmount
+    egress: PricingAmount
+    writes: PricingAmount
+    reads: PricingAmount
+    minimum_top_up: PricingAmount
+    total: PricingAmount
+
+
+class PricingEstimateDatabasesItem(TypedDict):
+    plan_slug: str
+    quantity: int
+    running_hours: int
+    # The data disk priced: the request's, or the plan's disk when it sent 0.
+    storage_gb: int
+    standby: bool
+    connection_pooler: bool
+    public_endpoint: bool
+    servers: PricingAmount
+    pooler: PricingAmount
+    endpoint_address: PricingAmount
+    total: PricingAmount
+
+
+class PricingEstimateLoadBalancersItem(TypedDict):
+    kind: Literal["appliance", "vpc"]
+    count: int
+    total: PricingAmount
+
+
+class PricingEstimatePublicIps(TypedDict):
+    count: int
+    total: PricingAmount
+
+
+class PricingEstimateDnsZones(TypedDict):
+    """Hosted DNS zones: the first `free_zones` are free."""
+
+    count: int
+    free_zones: int
+    billable_zones: int
+    total: PricingAmount
+
+
+class PricingEstimateKubernetesClustersItem(TypedDict):
+    node_plan_slug: str
+    node_count: int
+    running_hours: int
+    public_endpoint: bool
+    control_plane_minor: int
+    nodes: PricingAmount
+    endpoint_address: PricingAmount
+    total: PricingAmount
+
+
+class PricingEstimateFunctions(TypedDict):
+    requests: int
+    gb_seconds: int
+    requests_amount: PricingAmount
+    compute_amount: PricingAmount
+    total: PricingAmount
+
+
+class PricingEstimateUnpricedLinesItem(TypedDict):
+    line: str
+    reason: str
+
+
+class PricingEstimateVat(TypedDict):
+    """With `include_vat`: VAT on `priced_subtotal_minor`."""
+
+    # 750 is 7.5%.
+    rate_basis_points: int
+    amount_minor: int
+
+
 class _PricingEstimateRequired(TypedDict):
     # `NGN` or `USD`, as requested.
     currency: str
@@ -3689,14 +4399,108 @@ class _PricingEstimateRequired(TypedDict):
     machines: List[PricingEstimateMachinesItem]
     # False when any line could not be priced.
     pricing_complete: bool
-    # The sum of every priced line, in minor units.
+    # The sum of every priced line before VAT, in minor units, whether or not
+    # `pricing_complete`.
     priced_subtotal_minor: int
+    # Object storage, when requested.
+    object_storage: Optional[PricingEstimateObjectStorage]
+    # Managed databases, each priced as servers of its plan without a public address (a standby
+    # is a second server), plus the connection pooler and a public endpoint's address when asked
+    # for.
+    databases: List[PricingEstimateDatabasesItem]
+    # An appliance load balancer is billed as its own 1 vCPU, 1 GB server with a 25 GB disk and
+    # a public address; a VPC load balancer is included with its VPC.
+    load_balancers: List[PricingEstimateLoadBalancersItem]
+    public_ips: Optional[PricingEstimatePublicIps]
+    # Hosted DNS zones: the first `free_zones` are free.
+    dns_zones: Optional[PricingEstimateDnsZones]
+    # Clusters have no control-plane fee: nodes are billed as servers of the node plan without
+    # an address, and a public endpoint as one public address.
+    kubernetes_clusters: List[PricingEstimateKubernetesClustersItem]
+    functions: Optional[PricingEstimateFunctions]
+    # Every requested line that could not be priced, by its place in the request.
+    unpriced_lines: List[PricingEstimateUnpricedLinesItem]
+    # With `include_vat`: VAT on `priced_subtotal_minor`.
+    vat: Optional[PricingEstimateVat]
+    # With `include_vat`: `priced_subtotal_minor` plus VAT.
+    total_minor: Optional[int]
 
 
 class PricingEstimate(_PricingEstimateRequired, total=False):
     extra_storage_gb: PricingEstimateExtraStorageGb
     networks: PricingEstimateNetworks
     snapshot_gb: PricingEstimateSnapshotGb
+
+
+class PricingAmount(TypedDict):
+    priced: bool
+    # In minor units; null when not priced.
+    amount_minor: Optional[int]
+    # Why it could not be priced (`plan_not_found`, `not_priced`, `storage_below_plan_disk`,
+    # `unavailable`); null when priced.
+    unpriced_reason: Optional[str]
+
+
+class RateCardMetersItemPricesItem(TypedDict):
+    currency: str
+    priced: bool
+    # One unit, in millionths of a minor unit.
+    unit_price_micros: Optional[int]
+    reference_amount_micros: Optional[int]
+    reference_amount_minor: Optional[int]
+
+
+class RateCardMetersItem(TypedDict):
+    meter: str
+    # `compute`, `block_storage`, `networking`, `dns`, `object_storage`, `databases`,
+    # `functions` or `container_registry`.
+    product: str
+    name: str
+    # `charge`, or `credit` for a discount (negative amounts).
+    kind: str
+    # The quantity of the meter's unit the reference price is for.
+    reference_quantity: int
+    # What `reference_quantity` is, e.g. `GB-month`, `1,000 read requests`.
+    reference_unit: str
+    prices: List[RateCardMetersItemPricesItem]
+
+
+class RateCardPlansItemPricesItem(TypedDict):
+    currency: str
+    server: PricingAmount
+    server_without_public_address: PricingAmount
+    kubernetes_node: PricingAmount
+
+
+class RateCardPlansItem(TypedDict):
+    slug: str
+    name: str
+    vcpu: int
+    memory_mb: int
+    disk_gb: int
+    prices: List[RateCardPlansItemPricesItem]
+
+
+class RateCard(TypedDict):
+    # Hours in the month monthly prices assume: 730.
+    nominal_month_hours: int
+    # VAT added to monthly bills: 750 is 7.5%.
+    vat_rate_basis_points: int
+    # Always false.
+    prices_include_vat: bool
+    meters: List[RateCardMetersItem]
+    plans: List[RateCardPlansItem]
+    appliance_load_balancer: List[PricingCurrencyAmount]
+    dns_free_zones: int
+    kubernetes_control_plane_minor: int
+    object_storage_monthly_minimum: List[PricingCurrencyAmount]
+
+
+class PricingCurrencyAmount(TypedDict):
+    currency: str
+    priced: bool
+    amount_minor: Optional[int]
+    unpriced_reason: Optional[str]
 
 
 class _PricingEstimateRequestMachinesItemRequired(TypedDict):
@@ -3707,6 +4511,53 @@ class _PricingEstimateRequestMachinesItemRequired(TypedDict):
 
 class PricingEstimateRequestMachinesItem(_PricingEstimateRequestMachinesItemRequired, total=False):
     placement: Literal["standard", "vpc"]
+
+
+class PricingEstimateRequestObjectStorage(TypedDict, total=False):
+    """A month of object storage: GiB stored on average, GiB sent out, and requests."""
+
+    storage_gb: int
+    egress_gb: int
+    # Uploads, copies, multipart parts, listings and bucket changes.
+    write_requests: int
+    # Downloads and existence checks (GET, HEAD).
+    read_requests: int
+
+
+class _PricingEstimateRequestDatabasesItemRequired(TypedDict):
+    plan_slug: str
+    quantity: int
+    running_hours: int
+
+
+class PricingEstimateRequestDatabasesItem(_PricingEstimateRequestDatabasesItemRequired, total=False):
+    # Data disk in GB; 0 or absent is the plan's disk, and it cannot be smaller.
+    storage_gb: int
+    # A standby server, billed as a second server.
+    standby: bool
+    connection_pooler: bool
+    public_endpoint: bool
+
+
+class PricingEstimateRequestLoadBalancersItem(TypedDict):
+    kind: Literal["appliance", "vpc"]
+    count: int
+
+
+class _PricingEstimateRequestKubernetesClustersItemRequired(TypedDict):
+    node_plan_slug: str
+    node_count: int
+    running_hours: int
+
+
+class PricingEstimateRequestKubernetesClustersItem(_PricingEstimateRequestKubernetesClustersItemRequired, total=False):
+    public_endpoint: bool
+
+
+class PricingEstimateRequestFunctions(TypedDict, total=False):
+    requests: int
+    # Memory x run time, in GiB-seconds.
+    gb_seconds: int
 
 
 class _PricingEstimateRequestRequired(TypedDict):
@@ -3723,6 +4574,18 @@ class PricingEstimateRequest(_PricingEstimateRequestRequired, total=False):
     network_count: int
     # Snapshot storage in GB.
     snapshot_gb: int
+    # A month of object storage: GiB stored on average, GiB sent out, and requests.
+    object_storage: PricingEstimateRequestObjectStorage
+    databases: List[PricingEstimateRequestDatabasesItem]
+    load_balancers: List[PricingEstimateRequestLoadBalancersItem]
+    # Additional public IPs (static IPs), each held all month.
+    public_ip_count: int
+    # Hosted DNS zones; the first 5 are free.
+    dns_zone_count: int
+    kubernetes_clusters: List[PricingEstimateRequestKubernetesClustersItem]
+    functions: PricingEstimateRequestFunctions
+    # Also return VAT and the total with VAT.
+    include_vat: bool
 
 
 class GoalTemplateInstances(TypedDict):
@@ -4072,6 +4935,12 @@ class PutSnapshotScheduleRequest(_PutSnapshotScheduleRequestRequired, total=Fals
 class RebuildRequest(TypedDict, total=False):
     # The image to install, from `GET /public/v1/images`.
     image_slug: str
+    # Instead of `image_slug`: an image's `id`, such as one of your custom images (`cimg_…`, in
+    # the instance's region and no bigger than its disk).
+    image_id: str
+    # Optional new cloud-init user data for the reinstalled disk, with the same rules as *Create
+    # an instance*'s `user_data`.
+    user_data: str
 
 
 class _RegionPlacementsItemRequired(TypedDict):
@@ -4228,6 +5097,8 @@ class _SecurityGroupRuleRequired(TypedDict):
 
 
 class SecurityGroupRule(_SecurityGroupRuleRequired, total=False):
+    # `cloudflare`: an `ingress` rule from Cloudflare's ranges, kept current by the platform.
+    source_preset: Optional[str]
     # For `tcp`/`udp`: one port (`22`) or an inclusive range (`8000-8100`).
     port_range: str
 
@@ -6416,6 +7287,9 @@ class IamAction(_IamActionRequired, total=False):
 
     # Only owners and admins may hold the action (`members:ReadSignIns`).
     managers_only: bool
+    # The action erases data or cannot be undone (every delete, and actions such as
+    # `instances:Rebuild`, `certificates:Export` or `tunnels:RevokeCredential`).
+    destructive: bool
 
 
 class IamActionList(TypedDict):
@@ -6823,6 +7697,8 @@ class UpdateDatabaseBody(TypedDict, total=False):
     # Stop the database after this many minutes with no connections: 15 to 10080, or 0 to leave
     # it running.
     auto_pause_minutes: int
+    # Valkey only: the eviction policy.
+    eviction_policy: Literal["noeviction", "allkeys-lru", "volatile-lru", "allkeys-lfu", "volatile-lfu", "volatile-ttl"]
     # Reachable from the internet at `public_endpoint`, from the addresses its access rules
     # allow.
     publicly_accessible: bool
@@ -7051,6 +7927,8 @@ class QuoteDiskOfferingResponse(TypedDict):
     currency: str
     hourly_price_minor: int
     monthly_price_minor: int
+    price_per_gb_hour_micros: int
+    nominal_month_hours: int
 
 
 class GetObjectStorageUsageResponseHoursItem(TypedDict):
@@ -7608,6 +8486,11 @@ class UpdateBucketDomainBody(TypedDict, total=False):
     error_document: str
     spa_mode: bool
     cache_ttl_seconds: int
+
+
+class AddInstanceAppSubnetRulesBody(TypedDict):
+    # Must be `true`: you confirm the rules admit traffic to every server in the subnet.
+    acknowledge_subnet_wide: bool
 
 
 class OpenInstanceConsoleResponse(TypedDict):

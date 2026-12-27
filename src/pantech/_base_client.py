@@ -10,9 +10,10 @@ The rules, from the API's conventions:
   and never shown in ``repr``.
 * Every POST, PUT, PATCH and DELETE carries an ``Idempotency-Key`` (a UUIDv4
   unless the caller passes one). Retries resend the same key, so the API
-  returns the first attempt's result instead of repeating the change. A write
-  that changes nothing and takes none (``_operations.NO_IDEMPOTENCY_KEY``) is
-  sent without one.
+  returns the first attempt's result instead of repeating the change. The API
+  treats the key as optional on a DELETE; it is still sent, so a retried
+  delete is answered from the first attempt. A write that takes none
+  (``_operations.NO_IDEMPOTENCY_KEY``) is sent without one.
 * Retries (default 3) on connection errors, timeouts, 429, 500, 502, 503 and
   504, with jittered exponential backoff, or the server's ``Retry-After``.
 * Writes the API does not replay (``_operations.NO_REPLAY``) are sent once;
@@ -44,6 +45,7 @@ import httpx
 
 from ._exceptions import (
     APIConnectionError,
+    APIError,
     APITimeoutError,
     PantechError,
     make_api_error,
@@ -53,7 +55,7 @@ from ._streaming import ServerSentEvent, SSEDecoder
 from ._types import NOT_GIVEN, NotGiven, Timeout
 from ._version import __version__
 
-__all__ = ["BaseClient", "SyncAPIClient", "AsyncAPIClient", "DEFAULT_BASE_URL"]
+__all__ = ["BaseClient", "SyncAPIClient", "AsyncAPIClient", "DEFAULT_BASE_URL", "DEFAULT_MAX_RESPONSE_BYTES"]
 
 log = logging.getLogger("pantech")
 
@@ -62,6 +64,13 @@ DEFAULT_BASE_URL = "https://api.pantechdynamics.com/public/v1"
 # timeout is generous. It bounds each attempt, not the whole call.
 DEFAULT_TIMEOUT = httpx.Timeout(60.0, connect=10.0)
 DEFAULT_MAX_RETRIES = 3
+# More than any API answer (a receipt PDF, a zone file), as in the Go and
+# JavaScript SDKs. A larger body is abandoned as soon as it passes the limit.
+DEFAULT_MAX_RESPONSE_BYTES = 32 << 20
+# Error answers are small problem documents; more than this is not read.
+_MAX_ERROR_BODY_BYTES = 1 << 20
+# Describe the body as sent; dropped once it has been read and decoded.
+_BODY_FRAMING_HEADERS = ("content-encoding", "content-length", "transfer-encoding")
 INITIAL_RETRY_DELAY = 0.5
 MAX_RETRY_DELAY = 8.0
 MAX_RETRY_AFTER = 60.0
@@ -98,6 +107,7 @@ class BaseClient:
     api_key: str
     base_url: str
     max_retries: int
+    max_response_bytes: int
     timeout: Timeout
 
     def __init__(
@@ -109,6 +119,7 @@ class BaseClient:
         max_retries: int,
         default_headers: Optional[Mapping[str, str]],
         user_agent: Optional[str],
+        max_response_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
     ) -> None:
         key = api_key if api_key is not None else os.environ.get("PANTECH_API_KEY")
         if not key:
@@ -123,6 +134,9 @@ class BaseClient:
         if max_retries < 0:
             raise ValueError("max_retries must be 0 or more")
         self.max_retries = max_retries
+        if isinstance(max_response_bytes, bool) or not isinstance(max_response_bytes, int) or max_response_bytes <= 0:
+            raise ValueError("max_response_bytes must be a positive number of bytes")
+        self.max_response_bytes = max_response_bytes
         self._default_headers = dict(default_headers or {})
         self._user_agent = user_agent or f"pantech-python/{__version__}"
 
@@ -237,6 +251,94 @@ class BaseClient:
         log.debug("%s %s -> %s (attempt %d)", method, path, status, attempt)
 
 
+def _redirect_error(response: httpx.Response) -> APIError:
+    return APIError(
+        status=response.status_code,
+        title="Redirect not followed",
+        detail=(
+            "The Pantech API answered with a redirect. The SDK does not follow redirects, so your API key "
+            "is never sent to another address. Check that base_url is the API's own address (https://…/public/v1)."
+        ),
+        request_id=response.headers.get("x-request-id"),
+        headers=response.headers,
+    )
+
+
+def _declared_too_large(response: httpx.Response, limit: int) -> bool:
+    declared = response.headers.get("content-length", "")
+    return declared.isdigit() and int(declared) > limit
+
+
+def _too_large(response: httpx.Response, limit: int) -> PantechError:
+    return PantechError(
+        f"The Pantech API's response is larger than {limit} bytes, so it was not read. "
+        "If you expect an answer this large, raise the client's max_response_bytes."
+    )
+
+
+def _with_body(response: httpx.Response, data: bytes) -> httpx.Response:
+    """The response with its (decoded) body read into memory."""
+    headers = [(k, v) for k, v in response.headers.multi_items() if k.lower() not in _BODY_FRAMING_HEADERS]
+    return httpx.Response(
+        response.status_code,
+        headers=headers,
+        content=data,
+        request=response.request,
+        extensions=response.extensions,
+    )
+
+
+def _read_capped(response: httpx.Response, limit: int, *, error: bool = False) -> httpx.Response:
+    """Reads a streamed body of at most *limit* decoded bytes, then closes it.
+
+    Past the limit the read stops at once (the rest is never downloaded): a
+    success raises; an error answer keeps an empty body, so its status still
+    becomes the right exception.
+    """
+    try:
+        if _declared_too_large(response, limit):
+            if error:
+                return _with_body(response, b"")
+            raise _too_large(response, limit)
+        chunks: List[bytes] = []
+        total = 0
+        for chunk in response.iter_bytes():
+            total += len(chunk)
+            if total > limit:
+                if error:
+                    return _with_body(response, b"")
+                raise _too_large(response, limit)
+            chunks.append(chunk)
+    except httpx.TransportError as exc:
+        raise _connection_error(exc) from None
+    finally:
+        response.close()
+    return _with_body(response, b"".join(chunks))
+
+
+async def _aread_capped(response: httpx.Response, limit: int, *, error: bool = False) -> httpx.Response:
+    """``_read_capped`` for the asyncio client."""
+    try:
+        if _declared_too_large(response, limit):
+            if error:
+                return _with_body(response, b"")
+            raise _too_large(response, limit)
+        chunks: List[bytes] = []
+        total = 0
+        async for chunk in response.aiter_bytes():
+            total += len(chunk)
+            if total > limit:
+                if error:
+                    return _with_body(response, b"")
+                raise _too_large(response, limit)
+            chunks.append(chunk)
+    except httpx.TransportError as exc:
+        raise _connection_error(exc) from None
+    finally:
+        await response.aclose()
+    return _with_body(response, b"".join(chunks))
+
+
 def _connection_error(exc: Exception) -> APIConnectionError:
     if isinstance(exc, httpx.TimeoutException):
         return APITimeoutError()
@@ -258,6 +360,7 @@ class SyncAPIClient(BaseClient):
         default_headers: Optional[Mapping[str, str]],
         user_agent: Optional[str],
         http_client: Optional[httpx.Client],
+        max_response_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
     ) -> None:
         super().__init__(
             api_key=api_key,
@@ -266,6 +369,7 @@ class SyncAPIClient(BaseClient):
             max_retries=max_retries,
             default_headers=default_headers,
             user_agent=user_agent,
+            max_response_bytes=max_response_bytes,
         )
         self._owns_http = http_client is None
         self._http = http_client or httpx.Client(follow_redirects=False)
@@ -350,7 +454,10 @@ class SyncAPIClient(BaseClient):
                 accept=accept,
             )
             try:
-                response = self._http.send(request, stream=stream)
+                # Always streamed, so the body is read under the size cap;
+                # redirects are never followed, whatever the http_client's
+                # own setting, so the key never reaches another address.
+                response = self._http.send(request, stream=True, follow_redirects=False)
             except httpx.TransportError as exc:
                 self._log_attempt(method, path, type(exc).__name__, retries_taken + 1)
                 if self._should_retry_error(no_replay, retries_taken, limit):
@@ -360,16 +467,20 @@ class SyncAPIClient(BaseClient):
                 raise _connection_error(exc) from None
             self._log_attempt(method, path, response.status_code, retries_taken + 1)
             if response.is_success:
-                return response
+                if stream:
+                    return response
+                return _read_capped(response, self.max_response_bytes)
             if self._should_retry_status(response.status_code, no_replay, retries_taken, limit, response):
                 response.close()
                 self._sleep(self._retry_delay(retries_taken, response))
                 retries_taken += 1
                 continue
-            if stream:
-                response.read()
+            if 300 <= response.status_code < 400:
                 response.close()
-            raise make_api_error(response)
+                raise _redirect_error(response)
+            raise make_api_error(
+                _read_capped(response, min(_MAX_ERROR_BODY_BYTES, self.max_response_bytes), error=True)
+            )
 
     def _paginate(
         self,
@@ -438,6 +549,7 @@ class AsyncAPIClient(BaseClient):
         default_headers: Optional[Mapping[str, str]],
         user_agent: Optional[str],
         http_client: Optional[httpx.AsyncClient],
+        max_response_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
     ) -> None:
         super().__init__(
             api_key=api_key,
@@ -446,6 +558,7 @@ class AsyncAPIClient(BaseClient):
             max_retries=max_retries,
             default_headers=default_headers,
             user_agent=user_agent,
+            max_response_bytes=max_response_bytes,
         )
         self._owns_http = http_client is None
         self._http = http_client or httpx.AsyncClient(follow_redirects=False)
@@ -525,7 +638,8 @@ class AsyncAPIClient(BaseClient):
                 accept=accept,
             )
             try:
-                response = await self._http.send(request, stream=stream)
+                # Always streamed and never redirected: see SyncAPIClient.
+                response = await self._http.send(request, stream=True, follow_redirects=False)
             except httpx.TransportError as exc:
                 self._log_attempt(method, path, type(exc).__name__, retries_taken + 1)
                 if self._should_retry_error(no_replay, retries_taken, limit):
@@ -535,16 +649,20 @@ class AsyncAPIClient(BaseClient):
                 raise _connection_error(exc) from None
             self._log_attempt(method, path, response.status_code, retries_taken + 1)
             if response.is_success:
-                return response
+                if stream:
+                    return response
+                return await _aread_capped(response, self.max_response_bytes)
             if self._should_retry_status(response.status_code, no_replay, retries_taken, limit, response):
                 await response.aclose()
                 await self._sleep(self._retry_delay(retries_taken, response))
                 retries_taken += 1
                 continue
-            if stream:
-                await response.aread()
+            if 300 <= response.status_code < 400:
                 await response.aclose()
-            raise make_api_error(response)
+                raise _redirect_error(response)
+            raise make_api_error(
+                await _aread_capped(response, min(_MAX_ERROR_BODY_BYTES, self.max_response_bytes), error=True)
+            )
 
     async def _paginate(
         self,

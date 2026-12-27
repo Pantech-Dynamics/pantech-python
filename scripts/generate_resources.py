@@ -52,17 +52,36 @@ FAMILY_DOCS = {
     "billing.receipts": "Receipts for payments.",
     "billing.focus": "Billed charges as FinOps FOCUS 1.2 rows, for any FOCUS-aware cost tool.",
     "usage": "What has been used, and what it cost.",
-    "catalog": "What you can buy, and what it costs: regions, plans, images, disk offerings, versions, engines.",
+    "catalog": (
+        "What you can buy, and what it costs: regions, plans, images (and your own custom images), one-click apps, "
+        "disk offerings, versions, engines, the rate card and managed IP presets."
+    ),
     "instances": "Virtual machines (VPS): create, power, change, delete.",
     "instances.ssh_access": "Short-lived SSH access grants to an instance.",
     "instances.dynamic_ip": "Dynamic IP: a public outbound address that rotates on a schedule or on demand.",
     "instances.orders": "How a new instance is paid for and provisioned.",
+    "instances.app": (
+        "The one-click app an instance was created with: install progress, URL, the admin password (shown once) "
+        "and opening the admin page."
+    ),
     "networks": "VPC networks.",
     "networks.subnets": "Subnets of a VPC network.",
     "networks.firewall_rules": "Firewall rules of a subnet.",
     "public_ips": "Public addresses for VPC instances.",
     "public_ips.port_forwarding_rules": "Port forwarding from a public IP to instances.",
-    "load_balancers": "Spread traffic on one public port across several instances in a private network.",
+    "load_balancers": (
+        "Spread traffic on one public port across several instances in a private network; an https appliance "
+        "load balancer can also run a web application firewall, rate limits and IP and country rules."
+    ),
+    "tunnels": (
+        "Pantech Tunnel: a public HTTPS address for a service on your own machine, without opening a port. "
+        "The pantech-tunnel client connects out and traffic comes back through it."
+    ),
+    "tunnels.domains": "Your own host names on a tunnel, served once their DNS records are found.",
+    "tunnels.credentials": (
+        "Credentials the pantech-tunnel client logs in with. A new credential's secret is shown once and "
+        "never sent again."
+    ),
     "security_groups": "Reusable firewalls for standard instances.",
     "functions": "Serverless functions: code on its own URL, on a schedule, or invoked here.",
     "functions.versions": "A function's versions, and rolling back to one.",
@@ -141,7 +160,20 @@ FAMILY_DOCS = {
 
 # Responses that carry a one-time secret: wrapped so ``repr()`` and logging
 # never show it, while ``result["secret"]`` still reads it.
-HIDDEN_SECRETS = frozenset({"createRegistryToken", "exportCertificate", "createObjectStorageKey"})
+HIDDEN_SECRETS = frozenset(
+    {
+        "createRegistryToken",
+        "exportCertificate",
+        "createObjectStorageKey",
+        "createTunnelCredential",
+        "revealInstanceAppCredentials",
+        "createDatabase",
+        "resetDatabasePassword",
+        "createDatabaseReplica",
+        "mintDatabaseIAMToken",
+        "createFunctionKey",
+    }
+)
 
 RESERVED = {
     "self",
@@ -325,7 +357,16 @@ class Renderer:
         if op.operation_id in self.no_replay and not paginate:
             doc += ["", "        Not replayed by the API, so it is sent once and not retried after an error."]
         if op.operation_id in self.no_idempotency_key and not paginate:
-            doc += ["", "        It changes nothing, so it is sent without an ``Idempotency-Key``."]
+            if op.operation_id in self.no_replay:
+                doc += ["", "        The API keeps nothing to replay, so it is sent without an ``Idempotency-Key``."]
+            else:
+                doc += ["", "        It changes nothing, so it is sent without an ``Idempotency-Key``."]
+        if op.operation_id in HIDDEN_SECRETS and not paginate:
+            doc += [
+                "",
+                "        The answer's secret fields are left out of ``repr()``, ``str()`` and logs; read them by",
+                "        key and store them in your secret store straight away.",
+            ]
         if documented:
             doc += ["", "        Args:"]
             for p in documented:

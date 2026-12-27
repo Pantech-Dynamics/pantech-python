@@ -622,10 +622,26 @@ class AsyncDomainOrderWaiter(AsyncResource):
         return _domain_order_result(order)
 
 
-# Response fields that are secrets: a new registry token's ``secret``, an
-# exported certificate's ``private_key_pem``, and a new object storage key's
-# ``secret_access_key``.
-SECRET_FIELDS = frozenset({"secret", "private_key_pem", "secret_access_key"})
+# Response fields that are secrets: a new registry token's or tunnel
+# credential's ``secret``, a tunnel credential's one-time ``enrollment_code``
+# and the ``login_command`` that contains the secret or code, an exported
+# certificate's ``private_key_pem``, a new object storage key's
+# ``secret_access_key``, a one-click app's or a database's generated
+# ``password``, a temporary database login's ``token``, a new function key's
+# ``key``, and ``user_data``.
+SECRET_FIELDS = frozenset(
+    {
+        "secret",
+        "enrollment_code",
+        "login_command",
+        "private_key_pem",
+        "secret_access_key",
+        "password",
+        "token",
+        "key",
+        "user_data",
+    }
+)
 
 
 class _SecretHiddenDict(Dict[str, Any]):

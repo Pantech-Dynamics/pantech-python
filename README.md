@@ -101,6 +101,12 @@ client.instances.get_sizing("vm_...")  # cost, usage and whether the plan fits
 client.instances.get_activity("vm_...")  # what uses it right now
 client.resource_map.get()  # every resource, what it cost this month, and how they connect
 client.goals.proposals.list("goal_...")  # the changes a goal proposed
+client.catalog.create_image(name="web-golden", source={"instance_id": "vm_..."})  # a custom image
+client.catalog.list_apps()  # one-click apps for instances.create(app_slug=...)
+client.catalog.get_rate_card()  # every price, in naira and US dollars
+client.instances.app.get("vm_...")  # the one-click app on an instance
+client.load_balancers.set_security("lb_...", waf={"mode": "detect"})  # WAF, rate limits, IP rules
+client.tunnels.create(name="myapp")  # a public HTTPS address for a service on your machine
 ```
 
 Arguments are keyword-only, except the ids in the path. Optional arguments you leave out are not
@@ -521,8 +527,8 @@ client.functions.deploy(
 )
 # Or a zip of a folder, with requirements.txt installed at build:
 # client.functions.deploy_zip(fn["id"], {"runtime": "python3.14"}, Path("fn.zip").read_bytes())
-# Runtimes: nodejs22, nodejs24, python3.12, python3.13, python3.14, bun1.3, go1.25,
-# ruby3.3 and php8.4. A zip's package.json, requirements.txt, go.mod, Gemfile or
+# Runtimes: nodejs22, nodejs24, python3.12, python3.13, python3.14, bun1.3, go1.27,
+# ruby3.3 and php8.4 (go1.25 still deploys but is deprecated). A zip's package.json, requirements.txt, go.mod, Gemfile or
 # composer.json dependencies are installed at build.
 
 result = client.functions.invoke(fn["id"], {"query": {"name": "Ada"}})
@@ -554,6 +560,174 @@ save_to_ci_secrets(token["secret"])  # shown only now (None on a replayed create
 
 `docker login registry.pantechdynamics.com -u pantech -p <secret>` then works for that repository.
 `registry.tokens.delete(token_id)` revokes one. See `examples/container_registry.py`.
+
+### Custom images and first-boot scripts
+
+A custom image is a copy of one of your servers' main disk that new instances can start from, so
+every server of a fleet starts identical and ready instead of being set up by hand each time. Make
+one from a **stopped** instance or from a snapshot of an instance's main disk:
+
+```python
+accepted = client.catalog.create_image(name="web-golden-2026-12", source={"instance_id": "vm_..."})
+client.operations.wait(accepted["operation_id"])  # the image's status is then "available"
+image = client.catalog.get_image(accepted["resource_id"])
+
+order = client.instances.create(
+    name="web-2",
+    plan_slug="s-2vcpu-4gb",
+    image_id=image["id"],  # instead of image_slug
+    ssh_key_id="sshk_...",
+    user_data="#cloud-config\npackages: [nginx]\n",  # optional first-boot script
+)
+client.instances.wait_for_order(order["order_id"])
+```
+
+Before imaging, remove secrets (API keys, private keys, `.env` files) and machine-specific files
+from the server: everyone who can launch the image gets a copy of its disk.
+`client.catalog.list_images(visibility="private")` lists only your images, and
+`client.catalog.delete_image(image_id)` stops their billing.
+
+`user_data` (on `instances.create` and `instances.rebuild`) runs once at first boot. Treat it as a
+secret if it holds one: the API never shows it back (an instance only reports `user_data_present`),
+the SDK never logs it, and a refusal (`USER_DATA_TOO_LARGE`, `USER_DATA_INVALID`…) says why, never
+what the script held. Prefer fetching secrets at boot from your own secret store over writing them
+into the script. Custom images need to be enabled for your organization
+(`403 CUSTOM_IMAGES_NOT_ENABLED` until then); `pantech.IMAGE_ERROR_CODES` lists every code.
+
+### One-click apps
+
+Install ready-to-use software on a new instance at first boot: pick an app, then pass its `slug`
+as `app_slug`.
+
+```python
+app = client.catalog.get_app("wordpress")
+order = client.instances.create(
+    name="blog",
+    plan_slug=app["min_plan_slug"],
+    ssh_key_id="sshk_...",
+    app_slug=app["slug"],
+    app_settings={"admin_email": "owner@example.com", "domain": "blog.example.com"},
+)
+instance_id = client.instances.wait_for_order(order["order_id"])["instance_id"]
+installed = client.instances.app.get(instance_id)
+
+if installed["password_available"]:
+    # Returned once and deleted as it is returned: store it now.
+    creds = client.instances.app.reveal_credentials(instance_id)
+    save_to_password_manager(creds["username"], creds["password"])  # repr(creds) shows <hidden>
+```
+
+- **Preseeded apps** get an administrator password Pantech generates. `reveal_credentials` returns
+  it **once**: a second call raises `GoneError` (`410 APP_CREDENTIALS_ALREADY_SHOWN`). It is sent
+  without an `Idempotency-Key` and never retried, because there is no copy to replay. An AI app's
+  key cannot call it.
+- **First-visitor apps** make whoever opens them first the administrator, so their admin page
+  answers only your address (`app_settings["admin_access_cidr"]`, or the address you call from)
+  until you have made your account and call `client.instances.app.open_admin(instance_id)`.
+
+App settings that do not fit raise `ValidationError` whose `errors` entry names the field and
+code, for example `plan_slug` `APP_PLAN_TOO_SMALL`; `pantech.APP_ERROR_CODES` lists them all.
+
+#### Apps in a VPC subnet
+
+Outside a VPC the instance gets a firewall of its own that opens only the app's ports. In a VPC
+subnet the firewall rules belong to the subnet, and **a subnet rule admits traffic to every server
+in the subnet**, not only the app's. So Pantech never changes them by itself (`firewall_managed` is
+`False`), and the app is not reachable from the internet until the rules exist, even with
+`app_settings["public_ip"]`. `client.instances.app.get` lists what the app needs in
+`required_subnet_rules` (each with `present` and a suggested free `number`), and `subnet_access` is
+`configured_by_customer` once they are all in place.
+
+Safest first: put the app in a subnet of its own; add narrower rules yourself with
+`client.networks.firewall_rules.create`; or, once you have reviewed the rules and accept that they
+also apply to the other servers in the subnet, let Pantech add exactly the missing ones:
+
+```python
+app = client.instances.app.get(instance_id)
+for rule in app["required_subnet_rules"] or []:
+    if not rule["present"]:
+        print(f"will add: {rule['protocol']} {rule['port_start']}-{rule['port_end']} from {rule['source']}")
+# Required keyword, never defaulted; anything but True raises ValidationError
+# (422 SUBNET_WIDE_ACKNOWLEDGEMENT_REQUIRED).
+app = client.instances.app.add_subnet_rules(instance_id, acknowledge_subnet_wide=True)
+print(app["subnet_access"], app["added_subnet_rule_ids"])
+```
+
+Calling it again adds nothing; your own rules are never changed, and a deny rule of yours with a
+lower number still takes precedence. The rules Pantech added are removed when the instance is
+deleted. `409 APP_NOT_IN_VPC` means the instance is outside a VPC (its own firewall already opens
+the ports); `422 RULE_NUMBER_TAKEN` means other rules took the suggested numbers at the same
+moment: call again. Deleting such an instance with `public_ip` takes two steps:
+`client.instances.delete` returns the operation that releases the static IP, and the instance
+itself is deleted automatically about a minute later.
+
+### Load balancer security
+
+An `https` appliance load balancer can filter requests before they reach your servers: a web
+application firewall (WAF), rate limits, IP allow and deny lists, country rules and trusted
+proxies. `set_security` replaces the whole configuration, so send everything you want on:
+
+```python
+accepted = client.load_balancers.set_security(
+    "lb_...",
+    waf={"mode": "detect"},  # log first, then "block" once false positives are excluded
+    rate_limits=[{"path_prefix": "/login", "requests": 10, "window_seconds": 60, "key": "ip", "action": "429"}],
+    ip_deny=["198.51.100.0/24"],
+    trusted_proxies={"preset": "cloudflare"},  # behind Cloudflare: read the visitor's real address
+)
+if accepted["operation_id"]:
+    client.operations.wait(accepted["operation_id"])
+for event in client.load_balancers.list_all_waf_events("lb_...", action="detected"):
+    print(event["rule_id"], event["uri"])
+```
+
+Start the WAF in `detect` mode, read the events, add `waf["exclusions"]` for requests it wrongly
+flags, then switch to `block`. The WAF and country rules are a paid add-on (see
+`client.catalog.get_rate_card()`); rate limits, IP lists and trusted proxies are free. WAF events
+hold your visitors' addresses and URLs, so reading them needs a `write` key and the
+`load_balancers:ReadWafEvents` permission. `client.catalog.get_ip_preset("cloudflare")` shows the
+ranges a preset stands for; Pantech keeps them current. `pantech.LOAD_BALANCER_ERROR_CODES` lists
+every code.
+
+### Pantech Tunnel
+
+A tunnel gives a service on your own machine a public HTTPS address,
+`https://<name>.pfargotunnel.com` or your own domain, without opening a port on your router or
+firewall: the `pantech-tunnel` client connects out to Pantech and traffic comes back through it.
+
+```python
+tunnel = client.tunnels.create(name="myapp")
+credential = client.tunnels.credentials.create(name="laptop")
+save_to_secret_store(credential["secret"])  # shown only now; repr(credential) shows <hidden>
+# On your machine, with the secret in PANTECH_TUNNEL_CREDENTIAL from your secret store
+# (on standard input, so it stays out of shell history and the process list):
+#   printf '%s' "$PANTECH_TUNNEL_CREDENTIAL" | pantech-tunnel login --credential -
+#   pantech-tunnel http 3000 --name myapp      (tunnel["run_command"])
+
+domain = client.tunnels.domains.add(tunnel["id"], hostname="app.example.com")
+# Create the CNAME and TXT records in domain["records"], then:
+client.tunnels.domains.verify(tunnel["id"], domain["id"])
+```
+
+A credential's `secret`, `enrollment_code` and `login_command` are returned once, never appear in
+`repr()` or logs, and the create is never retried: the API refuses a replay with
+`409 TUNNEL_CREDENTIAL_REPLAYED` rather than send a secret twice. If an answer is lost, list your
+credentials and revoke the one you never received. `enrollment=True` gives a one-time login code,
+valid 15 minutes, instead of a long-lived secret: the safer choice for a machine you set up by
+hand. For a secret, `login_command` never contains it: it is the standard-input form above.
+`domains.verify` raises `ConflictError` with `TUNNEL_DOMAIN_TAKEN` when the host name is verified
+on another tunnel. Tunnels are a preview: `403 TUNNELS_NOT_ENABLED` until enabled for your organization. See
+`pantech.TUNNEL_ERROR_CODES` and `examples/tunnel.py`.
+
+### Managed Valkey
+
+`client.databases.create(engine="valkey", ...)` creates a managed Valkey database (an in-memory
+key-value store for caches, sessions and queues). Its `connection_uri` is
+`rediss://<user>@<host>:<port>/0` (TLS only, password not included), and `eviction_policy`
+decides what happens at the memory limit: `noeviction` (the default) keeps every key and refuses
+writes, which queues need; `allkeys-lru` suits a cache. Change it later with
+`client.databases.update(database_id, eviction_policy=...)`. SQL-only features raise
+`ValidationError` with `ENGINE_FEATURE_UNSUPPORTED` on Valkey.
 
 ### DNS and domains
 
@@ -626,23 +800,33 @@ never logs request or response bodies. See `examples/dns_and_domains.py`.
 | `base_url` | `PANTECH_API_URL` | `https://api.pantechdynamics.com/public/v1` |
 | `timeout` | | 60 s per attempt (10 s to connect); a number or an `httpx.Timeout` |
 | `max_retries` | | 3 |
+| `max_response_bytes` | | 32 MiB: the largest response read |
 | `default_headers`, `user_agent`, `http_client` | | |
 
 Every method also takes `timeout=`, `extra_headers=`, `extra_query=` and (with a body)
 `extra_body=`. Writes take `idempotency_key=`.
 
+The client never follows a redirect, even with an `http_client` set to: the API does not send any,
+and following one could carry your request, and its API key, to another address. A `3xx` answer
+raises `APIError` saying so; check that `base_url` is the API's own `https://…/public/v1` address.
+A response body larger than `max_response_bytes` (after decompression) is abandoned as soon as it
+passes the limit and raises `PantechError`, so a broken or hostile server cannot exhaust your memory.
+
 ## Retries and idempotency
 
 Every POST, PUT, PATCH and DELETE gets a fresh UUIDv4 `Idempotency-Key`, and retries resend the
-same key, so the API returns the first result instead of repeating the change. `goals.draft` is the
-exception: it changes nothing and takes no key. Connection errors,
+same key, so the API returns the first result instead of repeating the change. The API treats the
+key as optional on a DELETE; the SDK still sends one, so a retried delete is answered from the
+first attempt. `goals.draft` and `instances.app.reveal_credentials` are the exceptions: they take
+no key. Connection errors,
 timeouts, `429`, `500`, `502`, `503` and `504` are retried up to `max_retries` times with jittered
 exponential backoff, or after the `Retry-After` the API sends.
 
 A few writes are not replayed by the API, so the SDK sends them once and retries only a `429`:
 creating and deleting SSH keys, opening a console, issuing a volume key credential, rotating an
 instance's dynamic IP now (`client.instances.dynamic_ip.rotate(...)`), revoking the
-calling key (`client.me.revoke()`), creating an object storage access key, emptying a bucket,
+calling key (`client.me.revoke()`), creating an object storage access key or a tunnel credential,
+revealing a one-click app's password, emptying a bucket,
 starting or completing a multipart upload, and the webhook test, delete, secret rotation and
 redelivery calls.
 
@@ -663,7 +847,7 @@ except pantech.APIError as err:
 `APIError` carries `status`, `code` (stable: branch on it), `title`, `detail` (safe to show),
 `request_id` (quote it to support) and `errors`. Subclasses: `BadRequestError` (400),
 `AuthenticationError` (401), `PaymentRequiredError` (402), `PermissionDeniedError` (403),
-`NotFoundError` (404), `ConflictError` (409), `PreconditionFailedError` (412), `ValidationError`
+`NotFoundError` (404), `ConflictError` (409), `GoneError` (410), `PreconditionFailedError` (412), `ValidationError`
 (422), `RateLimitError` (429), `InternalServerError` (5xx). No answer at all is
 `APIConnectionError` (or `APITimeoutError`). Waiting raises `OperationFailedError`,
 `OrderFailedError`, `CloudFailedError`, `DNSFailedError`, `CertificateFailedError`,
@@ -682,7 +866,12 @@ container registry (`REGISTRY_NAMESPACE_NOT_SET`, `TAG_IMMUTABLE`, `REPOSITORY_L
 Migrate's review gate and AI proposals (`MIGRATION_REVIEW_REQUIRED`, `MIGRATION_REVIEW_REJECTED`,
 `MIGRATE_PLANNER_UNAVAILABLE`, `MIGRATION_PROPOSAL_HELD`…), and `pantech.BillingErrorCode` /
 `pantech.BILLING_ERROR_CODES` for the FOCUS export (`INVALID_MONTH`…), and `pantech.GoalErrorCode` /
-`pantech.GOAL_ERROR_CODES` for goals (`PROPOSAL_STALE`, `GOAL_LIMIT_REACHED`…).
+`pantech.GOAL_ERROR_CODES` for goals (`PROPOSAL_STALE`, `GOAL_LIMIT_REACHED`…). The same pairs
+exist for custom images and `user_data` (`ImageErrorCode` / `IMAGE_ERROR_CODES`), one-click apps
+(`AppErrorCode` / `APP_ERROR_CODES`), Pantech Tunnel (`TunnelErrorCode` / `TUNNEL_ERROR_CODES`),
+load balancers and their security (`LoadBalancerErrorCode` / `LOAD_BALANCER_ERROR_CODES`),
+engine-specific database refusals (`DatabaseEngineErrorCode` / `DATABASE_ENGINE_ERROR_CODES`) and
+prices (`PricingErrorCode` / `PRICING_ERROR_CODES`).
 
 ## Webhooks
 
@@ -702,6 +891,13 @@ def handle(headers, raw_body: bytes) -> None:
 The comparison is constant-time, and any of several `v1` signatures may match (there are two for
 24 hours after a secret rotation). See `examples/webhook_server.py`.
 
+Event types are `<resource>.<past tense>` (and `<resource>.<verb>_failed`);
+`client.webhooks.list_event_types()` lists every one. Custom images publish `image.created`,
+`image.create_failed`, `image.deleted` and `image.delete_failed`; Pantech Tunnel publishes
+`tunnel.created`, `tunnel.deleted`, `tunnel.taken_down` (`data["reason"]` says why),
+`tunnel.restored` and `tunnel.domain_verified`. Subscribe to `image.*` or `tunnel.*` for all of
+them.
+
 ## Examples
 
 - [`examples/create_instance.py`](examples/create_instance.py): order an instance and wait for it
@@ -719,6 +915,11 @@ The comparison is constant-time, and any of several `v1` signatures may match (t
   and a push token for CI
 - [`examples/dns_and_domains.py`](examples/dns_and_domains.py): host a zone, add records and wait for them, find a
   domain
+- [`examples/tunnel.py`](examples/tunnel.py): a tunnel to a local port and a credential for the client
+- [`examples/one_click_app.py`](examples/one_click_app.py): an instance with a one-click app, and its admin password
+  stored the one time it is shown
+- [`examples/load_balancer_security.py`](examples/load_balancer_security.py): a WAF in detect mode, a login rate
+  limit and Cloudflare as a trusted proxy
 
 ## Development
 

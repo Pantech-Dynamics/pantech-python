@@ -52,6 +52,19 @@ __all__ = [
     "MIGRATE_ERROR_CODES",
     "BILLING_ERROR_CODES",
     "GOAL_ERROR_CODES",
+    "GoneError",
+    "ImageErrorCode",
+    "IMAGE_ERROR_CODES",
+    "AppErrorCode",
+    "APP_ERROR_CODES",
+    "TunnelErrorCode",
+    "TUNNEL_ERROR_CODES",
+    "LoadBalancerErrorCode",
+    "LOAD_BALANCER_ERROR_CODES",
+    "DatabaseEngineErrorCode",
+    "DATABASE_ENGINE_ERROR_CODES",
+    "PricingErrorCode",
+    "PRICING_ERROR_CODES",
 ]
 
 # The problem ``code``s Pantech DNS answers with, besides the platform's usual
@@ -199,6 +212,157 @@ BillingErrorCode = Literal[
     "BILLING_UNAVAILABLE",
 ]
 
+# The problem ``code``s of custom images and first-boot ``user_data``. A
+# ``user_data`` refusal says why it was refused, never what the script held.
+ImageErrorCode = Literal[
+    "CUSTOM_IMAGES_NOT_ENABLED",
+    "IMAGE_LIMIT_REACHED",
+    "IMAGE_NOT_FOUND",
+    "IMAGE_STILL_CREATING",
+    "IMAGE_SOURCE_REQUIRED",
+    "IMAGE_SOURCE_NOT_READY",
+    "IMAGE_SOURCE_NOT_STOPPED",
+    "IMAGE_SOURCE_NOT_BOOTABLE",
+    "IMAGE_SOURCE_ENCRYPTED",
+    "IMAGE_SOURCE_NOT_SUPPORTED",
+    "IMAGE_REFERENCE_CONFLICT",
+    "IMAGE_NOT_IN_REGION",
+    "PLAN_TOO_SMALL_FOR_IMAGE",
+    "INVALID_VISIBILITY",
+    "INVALID_NAME",
+    "INVALID_DESCRIPTION",
+    "USER_DATA_TOO_LARGE",
+    "USER_DATA_UNRECOGNISED",
+    "USER_DATA_INVALID",
+    "USER_DATA_NOT_SUPPORTED_FOR_IMAGE",
+    "USER_DATA_UNAVAILABLE",
+]
+
+# The problem ``code``s of one-click apps. The ``APP_*`` codes of
+# ``instances.create`` about one field (``APP_PLAN_TOO_SMALL``,
+# ``INVALID_APP_ADMIN_EMAIL``…) come as a ``422 VALIDATION_FAILED`` whose
+# ``errors`` entry carries the code and names the field.
+# ``APP_CREDENTIALS_ALREADY_SHOWN`` is a 410 (``GoneError``): the password was
+# shown once and deleted. ``instances.app.add_subnet_rules`` adds
+# ``SUBNET_WIDE_ACKNOWLEDGEMENT_REQUIRED`` (422, field
+# ``acknowledge_subnet_wide``), ``APP_NOT_IN_VPC`` and ``APP_SERVER_NOT_ACTIVE``
+# (409), and the subnet rule codes ``FIREWALL_RULES_NOT_SUPPORTED`` (409) and
+# ``RULE_NUMBER_TAKEN`` (422: call again).
+AppErrorCode = Literal[
+    "APPS_NOT_ENABLED",
+    "APPS_UNAVAILABLE",
+    "APP_NOT_FOUND",
+    "INSTANCE_APP_NOT_FOUND",
+    "APP_CREDENTIALS_NOT_FOR_AI_APPS",
+    "APP_CREDENTIALS_ALREADY_SHOWN",
+    "APP_ADMIN_ALREADY_OPEN",
+    "APP_FIREWALL_NOT_MANAGED",
+    "APP_USER_DATA_CONFLICT",
+    "APP_IMAGE_MISMATCH",
+    "APP_PLAN_TOO_SMALL",
+    "APP_PUBLIC_IP_NOT_IN_VPC",
+    "APP_ADMIN_EMAIL_REQUIRED",
+    "INVALID_APP_ADMIN_EMAIL",
+    "INVALID_APP_DOMAIN",
+    "APP_DOMAIN_NOT_SUPPORTED",
+    "INVALID_APP_ADMIN_ACCESS_CIDR",
+    "APP_ADMIN_ACCESS_REQUIRED",
+    "SUBNET_WIDE_ACKNOWLEDGEMENT_REQUIRED",
+    "APP_NOT_IN_VPC",
+    "APP_SERVER_NOT_ACTIVE",
+    "FIREWALL_RULES_NOT_SUPPORTED",
+    "RULE_NUMBER_TAKEN",
+]
+
+# The problem ``code``s of Pantech Tunnel. ``TUNNELS_NOT_ENABLED``: the preview
+# is not on for your organization yet; ask support to enable it.
+# ``TUNNEL_CREDENTIAL_REPLAYED`` answers a retried credential creation: the
+# secret is never sent twice, so list your credentials and revoke the one
+# that was never received.
+TunnelErrorCode = Literal[
+    "TUNNELS_NOT_ENABLED",
+    "TUNNEL_LIMIT_REACHED",
+    "TUNNEL_NOT_FOUND",
+    "TUNNEL_NAME_TAKEN",
+    "TUNNEL_NAME_INVALID",
+    "TUNNEL_NAME_BLOCKED",
+    "TUNNEL_TAKEN_DOWN",
+    "TUNNEL_DOMAIN_LIMIT_REACHED",
+    "TUNNEL_DOMAIN_NOT_FOUND",
+    "TUNNEL_DOMAIN_TAKEN",
+    "TUNNEL_DOMAIN_INVALID",
+    "TUNNEL_DOMAIN_CERTIFICATE_INVALID",
+    "TUNNEL_DOMAIN_NOT_VERIFIED",
+    "TUNNEL_CREDENTIAL_LIMIT_REACHED",
+    "TUNNEL_CREDENTIAL_NOT_FOUND",
+    "TUNNEL_CREDENTIAL_REPLAYED",
+]
+
+# The problem ``code``s of load balancers and their security settings (WAF,
+# rate limits, IP lists, country rules, trusted proxies).
+LoadBalancerErrorCode = Literal[
+    "INVALID_NAME",
+    "INVALID_ALGORITHM",
+    "INVALID_PORT",
+    "INVALID_CIDR",
+    "TOO_MANY_CIDRS",
+    "IPV6_NOT_SUPPORTED",
+    "LOAD_BALANCER_NOT_CHANGEABLE",
+    "LOAD_BALANCER_NOT_READY",
+    "LOAD_BALANCER_SECURITY_NOT_ENABLED",
+    "LOAD_BALANCER_SECURITY_NOT_SUPPORTED",
+    "LOAD_BALANCER_WAF_APPLIANCE_TOO_SMALL",
+    "LOAD_BALANCER_GEO_TOO_LARGE",
+    "INVALID_WAF_MODE",
+    "INVALID_PARANOIA_LEVEL",
+    "INVALID_BODY_INSPECT_LIMIT",
+    "INVALID_RULE_ID",
+    "INVALID_RULE_IDS",
+    "TOO_MANY_RULE_IDS",
+    "TOO_MANY_EXCLUSIONS",
+    "INVALID_PATH_PREFIX",
+    "INVALID_RATE_LIMIT",
+    "INVALID_RATE_LIMIT_WINDOW",
+    "INVALID_RATE_LIMIT_KEY",
+    "INVALID_RATE_LIMIT_ACTION",
+    "TOO_MANY_RATE_LIMITS",
+    "INVALID_COUNTRY",
+    "TOO_MANY_COUNTRIES",
+    "GEO_BOTH_LISTS",
+    "GEO_NEEDS_WAF",
+    "INVALID_TRUSTED_PROXY_PRESET",
+    "INVALID_TRUSTED_PROXY_HEADER",
+    "INVALID_CIDR_PRESET",
+    "IP_PRESET_NOT_FOUND",
+    "INVALID_ACTION",
+    "INVALID_IP",
+    "INVALID_TIME",
+    "SECURITY_DATA_UNAVAILABLE",
+]
+
+# Database ``code``s added with Managed Valkey: ``ENGINE_FEATURE_UNSUPPORTED``
+# (the engine has no such feature, such as logical databases or extensions on
+# Valkey) and ``INVALID_DATABASE_EVICTION_POLICY`` (not one of the engine's
+# ``eviction_policies``).
+DatabaseEngineErrorCode = Literal[
+    "ENGINE_FEATURE_UNSUPPORTED",
+    "INVALID_DATABASE_EVICTION_POLICY",
+]
+
+# The problem ``code``s of price estimates, the rate card and disk offering
+# prices.
+PricingErrorCode = Literal[
+    "UNSUPPORTED_CURRENCY",
+    "NOTHING_TO_PRICE",
+    "TOO_MANY_LINES",
+    "TOO_MANY_MACHINES",
+    "INVALID_MACHINE",
+    "INVALID_DATABASE",
+    "INVALID_LOAD_BALANCER",
+    "INVALID_CLUSTER",
+    "INVALID_QUANTITY",
+]
+
 DNS_ERROR_CODES: FrozenSet[str] = frozenset(get_args(DNSErrorCode))
 DOMAIN_ERROR_CODES: FrozenSet[str] = frozenset(get_args(DomainErrorCode))
 REGISTRY_ERROR_CODES: FrozenSet[str] = frozenset(get_args(RegistryErrorCode))
@@ -207,6 +371,12 @@ CERTIFICATE_ERROR_CODES: FrozenSet[str] = frozenset(get_args(CertificateErrorCod
 MIGRATE_ERROR_CODES: FrozenSet[str] = frozenset(get_args(MigrateErrorCode))
 BILLING_ERROR_CODES: FrozenSet[str] = frozenset(get_args(BillingErrorCode))
 GOAL_ERROR_CODES: FrozenSet[str] = frozenset(get_args(GoalErrorCode))
+IMAGE_ERROR_CODES: FrozenSet[str] = frozenset(get_args(ImageErrorCode))
+APP_ERROR_CODES: FrozenSet[str] = frozenset(get_args(AppErrorCode))
+TUNNEL_ERROR_CODES: FrozenSet[str] = frozenset(get_args(TunnelErrorCode))
+LOAD_BALANCER_ERROR_CODES: FrozenSet[str] = frozenset(get_args(LoadBalancerErrorCode))
+DATABASE_ENGINE_ERROR_CODES: FrozenSet[str] = frozenset(get_args(DatabaseEngineErrorCode))
+PRICING_ERROR_CODES: FrozenSet[str] = frozenset(get_args(PricingErrorCode))
 
 
 class FieldError(TypedDict):
@@ -353,6 +523,14 @@ class NotFoundError(APIError):
 
 class ConflictError(APIError):
     """409: the resource is not in a state that allows this, or the name is taken."""
+
+
+class GoneError(APIError):
+    """410: it existed but is gone for good, for example ``APP_CREDENTIALS_ALREADY_SHOWN``.
+
+    A one-click app's password is returned once and deleted as it is
+    returned; retrying cannot bring it back.
+    """
 
 
 class PreconditionFailedError(APIError):
@@ -513,6 +691,7 @@ _STATUS_ERRORS: Dict[int, type] = {
     403: PermissionDeniedError,
     404: NotFoundError,
     409: ConflictError,
+    410: GoneError,
     412: PreconditionFailedError,
     422: ValidationError,
     429: RateLimitError,
