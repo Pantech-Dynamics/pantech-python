@@ -7,7 +7,7 @@ from typing import Mapping, Optional, Type, Union
 
 import httpx
 
-from ._base_client import DEFAULT_MAX_RETRIES, AsyncAPIClient, SyncAPIClient
+from ._base_client import DEFAULT_MAX_RESPONSE_BYTES, DEFAULT_MAX_RETRIES, AsyncAPIClient, SyncAPIClient
 from ._types import NOT_GIVEN, NotGiven, Timeout
 from .resources._async import AsyncResources
 from .resources._sync import Resources
@@ -22,6 +22,9 @@ class Pantech(SyncAPIClient, Resources):
     ``$PANTECH_API_URL``, else ``https://api.pantechdynamics.com/public/v1``.
     ``timeout`` (seconds, default 60, connect 10) bounds each attempt;
     ``max_retries`` (default 3) is how many times a failed attempt is retried.
+    ``max_response_bytes`` (default 32 MiB) is the largest response read: a
+    larger one is abandoned as soon as it passes the limit and raises.
+    Redirects are never followed, so the API key never reaches another address.
     Use it as a context manager, or call ``close()``, to release connections.
 
         with Pantech() as client:
@@ -39,6 +42,7 @@ class Pantech(SyncAPIClient, Resources):
         default_headers: Optional[Mapping[str, str]] = None,
         user_agent: Optional[str] = None,
         http_client: Optional[httpx.Client] = None,
+        max_response_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
     ) -> None:
         super().__init__(
             api_key=api_key,
@@ -48,6 +52,7 @@ class Pantech(SyncAPIClient, Resources):
             default_headers=default_headers,
             user_agent=user_agent,
             http_client=http_client,
+            max_response_bytes=max_response_bytes,
         )
         self._init_resources(self)
 
@@ -81,6 +86,7 @@ class AsyncPantech(AsyncAPIClient, AsyncResources):
         default_headers: Optional[Mapping[str, str]] = None,
         user_agent: Optional[str] = None,
         http_client: Optional[httpx.AsyncClient] = None,
+        max_response_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
     ) -> None:
         super().__init__(
             api_key=api_key,
@@ -90,6 +96,7 @@ class AsyncPantech(AsyncAPIClient, AsyncResources):
             default_headers=default_headers,
             user_agent=user_agent,
             http_client=http_client,
+            max_response_bytes=max_response_bytes,
         )
         self._init_resources(self)
 

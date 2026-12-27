@@ -764,10 +764,17 @@ never logs request or response bodies. See `examples/dns_and_domains.py`.
 | `base_url` | `PANTECH_API_URL` | `https://api.pantechdynamics.com/public/v1` |
 | `timeout` | | 60 s per attempt (10 s to connect); a number or an `httpx.Timeout` |
 | `max_retries` | | 3 |
+| `max_response_bytes` | | 32 MiB: the largest response read |
 | `default_headers`, `user_agent`, `http_client` | | |
 
 Every method also takes `timeout=`, `extra_headers=`, `extra_query=` and (with a body)
 `extra_body=`. Writes take `idempotency_key=`.
+
+The client never follows a redirect, even with an `http_client` set to: the API does not send any,
+and following one could carry your request, and its API key, to another address. A `3xx` answer
+raises `APIError` saying so; check that `base_url` is the API's own `https://…/public/v1` address.
+A response body larger than `max_response_bytes` (after decompression) is abandoned as soon as it
+passes the limit and raises `PantechError`, so a broken or hostile server cannot exhaust your memory.
 
 ## Retries and idempotency
 
