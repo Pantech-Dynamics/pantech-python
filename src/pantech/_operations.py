@@ -145,6 +145,11 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
         "instances.app.reveal_credentials",
     ),
     "openInstanceAppAdmin": ("POST", "/instances/{instance_id}/app/open-admin", "instances.app.open_admin"),
+    "addInstanceAppSubnetRules": (
+        "POST",
+        "/instances/{instance_id}/app/subnet-rules",
+        "instances.app.add_subnet_rules",
+    ),
     "listInstanceOrders": ("GET", "/instance-orders", "instances.orders.list"),
     "getInstanceOrder": ("GET", "/instance-orders/{order_id}", "instances.orders.get"),
     # Networks, subnets and firewall rules

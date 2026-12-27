@@ -219,3 +219,94 @@ async def test_async_reveal_credentials(make_async_client) -> None:  # type: ign
     assert creds["password"] == PASSWORD
     assert PASSWORD not in repr(creds)
     assert "Idempotency-Key" not in rec.requests[0].headers
+
+
+VPC_APP = {
+    "instance_id": "vm_2",
+    "app_slug": "wordpress",
+    "firewall_managed": False,
+    "subnet_id": "sub_1",
+    "subnet_access": "not_configured",
+    "required_subnet_rules": [
+        {
+            "number": 5000,
+            "direction": "ingress",
+            "protocol": "tcp",
+            "port_start": 443,
+            "port_end": 443,
+            "source": "0.0.0.0/0",
+            "action": "allow",
+            "purpose": "Web",
+            "present": False,
+        }
+    ],
+    "added_subnet_rule_ids": [],
+}
+
+
+def test_vpc_app_lists_required_subnet_rules(make_client) -> None:  # type: ignore[no-untyped-def]
+    app = make_client(Recorder(json_response(200, VPC_APP))).instances.app.get("vm_2")
+    assert app["subnet_access"] == "not_configured"
+    missing = [r for r in app["required_subnet_rules"] or [] if not r["present"]]
+    assert [(r["port_start"], r["source"], r["number"]) for r in missing] == [(443, "0.0.0.0/0", 5000)]
+    assert app["added_subnet_rule_ids"] == []
+
+
+def test_add_subnet_rules_sends_the_acknowledgement(make_client) -> None:  # type: ignore[no-untyped-def]
+    done = dict(VPC_APP, subnet_access="configured_by_customer", added_subnet_rule_ids=["fwr_9"])
+    rec = Recorder(
+        json_response(200, done),
+        problem(
+            422,
+            "VALIDATION_FAILED",
+            "Confirm the subnet-wide effect.",
+            errors=[
+                {"field": "acknowledge_subnet_wide", "code": "SUBNET_WIDE_ACKNOWLEDGEMENT_REQUIRED", "message": "?"}
+            ],
+        ),
+    )
+    client = make_client(rec)
+    app = client.instances.app.add_subnet_rules("vm_2", acknowledge_subnet_wide=True)
+    assert app["subnet_access"] == "configured_by_customer"
+    assert app["added_subnet_rule_ids"] == ["fwr_9"]
+    assert (rec.requests[0].method, rec.requests[0].url.path) == ("POST", "/public/v1/instances/vm_2/app/subnet-rules")
+    assert body(rec.requests[0]) == {"acknowledge_subnet_wide": True}
+    assert rec.requests[0].headers["Idempotency-Key"]
+    # False is sent as written and refused by the API: nothing is assumed.
+    with pytest.raises(pantech.ValidationError) as exc:
+        client.instances.app.add_subnet_rules("vm_2", acknowledge_subnet_wide=False)
+    assert body(rec.requests[1]) == {"acknowledge_subnet_wide": False}
+    assert exc.value.errors[0]["code"] == "SUBNET_WIDE_ACKNOWLEDGEMENT_REQUIRED"
+    assert exc.value.errors[0]["code"] in pantech.APP_ERROR_CODES
+
+
+def test_add_subnet_rules_has_no_default_acknowledgement(make_client) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(json_response(200, VPC_APP))
+    with pytest.raises(TypeError):
+        make_client(rec).instances.app.add_subnet_rules("vm_2")  # type: ignore[call-arg]
+    assert rec.requests == []
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "error"),
+    [
+        (409, "APP_NOT_IN_VPC", pantech.ConflictError),
+        (409, "APP_SERVER_NOT_ACTIVE", pantech.ConflictError),
+        (409, "FIREWALL_RULES_NOT_SUPPORTED", pantech.ConflictError),
+        (422, "RULE_NUMBER_TAKEN", pantech.ValidationError),
+    ],
+)
+def test_add_subnet_rules_refusals(make_client, status, code, error) -> None:  # type: ignore[no-untyped-def]
+    with pytest.raises(error) as exc:
+        make_client(Recorder(problem(status, code, "Refused."))).instances.app.add_subnet_rules(
+            "vm_2", acknowledge_subnet_wide=True
+        )
+    assert exc.value.code == code
+    assert code in pantech.APP_ERROR_CODES
+
+
+async def test_async_add_subnet_rules(make_async_client) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(json_response(200, dict(VPC_APP, subnet_access="configured_by_customer")))
+    app = await make_async_client(rec).instances.app.add_subnet_rules("vm_2", acknowledge_subnet_wide=True)
+    assert app["subnet_access"] == "configured_by_customer"
+    assert body(rec.requests[0]) == {"acknowledge_subnet_wide": True}

@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Literal, Optional, TypedDict
 __all__ = [
     "AbortBucketMultipartUploadBody",
     "Accepted",
+    "AddInstanceAppSubnetRulesBody",
     "AddTunnelDomainRequest",
     "AddressRotation",
     "AddressRotationEvent",
@@ -311,6 +312,7 @@ __all__ = [
     "InstanceActivityProgramsItem",
     "InstanceApp",
     "InstanceAppPortsItem",
+    "InstanceAppSubnetRule",
     "InstanceInsightMoney",
     "InstanceInsightPlan",
     "InstanceList",
@@ -781,6 +783,7 @@ class CreatedTunnelCredential(TypedDict):
     secret: Optional[str]
     # `XXXXX-XXXXX`, shown only here, valid 15 minutes.
     enrollment_code: Optional[str]
+    # A command that logs this machine in.
     login_command: str
 
 
@@ -3672,15 +3675,45 @@ class InstanceApp(TypedDict):
     admin_access_cidr: Optional[str]
     # The admin page answers everyone (always true for `preseeded` apps).
     admin_open: bool
-    # Pantech created and manages the firewall rules for this app.
+    # Pantech created and manages this instance's own firewall for the app.
     firewall_managed: bool
-    # In a VPC with `public_ip`: `pending` until the instance runs, then `requested`; `failed`
-    # if it could not be done (add them yourself).
+    # In a VPC with `public_ip`: `pending` until the instance runs, then `requested` once the
+    # static NAT address is asked for; `failed` if it could not be done (add an address
+    # yourself).
     public_ip_state: Literal["none", "pending", "requested", "failed"]
     ports: List[InstanceAppPortsItem]
     install_minutes: int
     docs_url: Optional[str]
     instance_state: Optional[str]
+    # The VPC subnet the instance is in; null outside a VPC.
+    subnet_id: Optional[str]
+    # VPC only. `configured_by_customer` when the subnet already admits every rule in
+    # `required_subnet_rules`; `not_configured` otherwise (or when the subnet's rules could not
+    # be read).
+    subnet_access: Optional[str]
+    # VPC only: the ingress rules the app needs on its subnet.
+    required_subnet_rules: Optional[List[InstanceAppSubnetRule]]
+    # Subnet rules Pantech added at your request with `POST
+    # /public/v1/instances/{instance_id}/app/subnet-rules`; they are removed when the instance
+    # is deleted.
+    added_subnet_rule_ids: List[str]
+
+
+class InstanceAppSubnetRule(TypedDict):
+    # A suggested free rule number (from 5000), null when the subnet already admits this rule.
+    number: Optional[int]
+    direction: Literal["ingress"]
+    protocol: Literal["tcp"]
+    port_start: int
+    port_end: int
+    # The CIDR the rule admits: `0.0.0.0/0` or your address.
+    source: str
+    action: Literal["allow"]
+    # What the port is for, e.g. `SSH` or `Web`.
+    purpose: str
+    # The subnet already admits this traffic: an allow rule covers it and no lower-numbered deny
+    # rule takes any of its source first.
+    present: bool
 
 
 class AppCredentials(TypedDict):
@@ -8423,6 +8456,11 @@ class UpdateBucketDomainBody(TypedDict, total=False):
     error_document: str
     spa_mode: bool
     cache_ttl_seconds: int
+
+
+class AddInstanceAppSubnetRulesBody(TypedDict):
+    # Must be `true`: you confirm the rules admit traffic to every server in the subnet.
+    acknowledge_subnet_wide: bool
 
 
 class OpenInstanceConsoleResponse(TypedDict):

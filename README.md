@@ -628,6 +628,39 @@ if installed["password_available"]:
 App settings that do not fit raise `ValidationError` whose `errors` entry names the field and
 code, for example `plan_slug` `APP_PLAN_TOO_SMALL`; `pantech.APP_ERROR_CODES` lists them all.
 
+#### Apps in a VPC subnet
+
+Outside a VPC the instance gets a firewall of its own that opens only the app's ports. In a VPC
+subnet the firewall rules belong to the subnet, and **a subnet rule admits traffic to every server
+in the subnet**, not only the app's. So Pantech never changes them by itself (`firewall_managed` is
+`False`), and the app is not reachable from the internet until the rules exist, even with
+`app_settings["public_ip"]`. `client.instances.app.get` lists what the app needs in
+`required_subnet_rules` (each with `present` and a suggested free `number`), and `subnet_access` is
+`configured_by_customer` once they are all in place.
+
+Safest first: put the app in a subnet of its own; add narrower rules yourself with
+`client.networks.firewall_rules.create`; or, once you have reviewed the rules and accept that they
+also apply to the other servers in the subnet, let Pantech add exactly the missing ones:
+
+```python
+app = client.instances.app.get(instance_id)
+for rule in app["required_subnet_rules"] or []:
+    if not rule["present"]:
+        print(f"will add: {rule['protocol']} {rule['port_start']}-{rule['port_end']} from {rule['source']}")
+# Required keyword, never defaulted; anything but True raises ValidationError
+# (422 SUBNET_WIDE_ACKNOWLEDGEMENT_REQUIRED).
+app = client.instances.app.add_subnet_rules(instance_id, acknowledge_subnet_wide=True)
+print(app["subnet_access"], app["added_subnet_rule_ids"])
+```
+
+Calling it again adds nothing; your own rules are never changed, and a deny rule of yours with a
+lower number still takes precedence. The rules Pantech added are removed when the instance is
+deleted. `409 APP_NOT_IN_VPC` means the instance is outside a VPC (its own firewall already opens
+the ports); `422 RULE_NUMBER_TAKEN` means other rules took the suggested numbers at the same
+moment: call again. Deleting such an instance with `public_ip` takes two steps:
+`client.instances.delete` returns the operation that releases the static IP, and the instance
+itself is deleted automatically about a minute later.
+
 ### Load balancer security
 
 An `https` appliance load balancer can filter requests before they reach your servers: a web
@@ -666,8 +699,9 @@ firewall: the `pantech-tunnel` client connects out to Pantech and traffic comes 
 tunnel = client.tunnels.create(name="myapp")
 credential = client.tunnels.credentials.create(name="laptop")
 save_to_secret_store(credential["secret"])  # shown only now; repr(credential) shows <hidden>
-# On your machine:
-#   pantech-tunnel login --credential <secret>
+# On your machine, with the secret in PANTECH_TUNNEL_CREDENTIAL from your secret store
+# (on standard input, so it stays out of shell history and the process list):
+#   printf '%s' "$PANTECH_TUNNEL_CREDENTIAL" | pantech-tunnel login --credential -
 #   pantech-tunnel http 3000 --name myapp      (tunnel["run_command"])
 
 domain = client.tunnels.domains.add(tunnel["id"], hostname="app.example.com")
@@ -680,7 +714,9 @@ A credential's `secret`, `enrollment_code` and `login_command` are returned once
 `409 TUNNEL_CREDENTIAL_REPLAYED` rather than send a secret twice. If an answer is lost, list your
 credentials and revoke the one you never received. `enrollment=True` gives a one-time login code,
 valid 15 minutes, instead of a long-lived secret: the safer choice for a machine you set up by
-hand. Tunnels are a preview: `403 TUNNELS_NOT_ENABLED` until enabled for your organization. See
+hand. For a secret, `login_command` never contains it: it is the standard-input form above.
+`domains.verify` raises `ConflictError` with `TUNNEL_DOMAIN_TAKEN` when the host name is verified
+on another tunnel. Tunnels are a preview: `403 TUNNELS_NOT_ENABLED` until enabled for your organization. See
 `pantech.TUNNEL_ERROR_CODES` and `examples/tunnel.py`.
 
 ### Managed Valkey

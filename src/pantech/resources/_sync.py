@@ -1909,6 +1909,39 @@ class InstancesAppResource(SyncResource):
             ),
         )
 
+    def add_subnet_rules(
+        self,
+        instance_id: str,
+        *,
+        acknowledge_subnet_wide: bool,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> InstanceApp:
+        """Add the subnet rules an app needs.
+
+        ``POST /instances/{instance_id}/app/subnet-rules``
+
+        Args:
+          instance_id: The instance's id.
+          acknowledge_subnet_wide: Must be `true`: you confirm the rules admit traffic to
+              every server in the subnet.
+        """
+        return cast(
+            "InstanceApp",
+            self._client.request(
+                "POST",
+                f"/instances/{path_param(instance_id)}/app/subnet-rules",
+                query=merge_params({}, extra_query),
+                body=merge_params({"acknowledge_subnet_wide": acknowledge_subnet_wide}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
 
 class InstancesOrdersResource(SyncResource):
     """How a new instance is paid for and provisioned."""

@@ -22,6 +22,15 @@ All notable changes to the `pantech` package. The newest version heading
 - One-click apps: `catalog.list_apps` and `catalog.get_app`; `instances.create` takes `app_slug` and
   `app_settings`; `instances.app.get`, `instances.app.open_admin` and `instances.app.reveal_credentials`. The admin
   password is returned once: the call sends no Idempotency-Key, is never retried, and `repr()` shows `<hidden>`.
+- One-click apps in a VPC subnet: `instances.app.add_subnet_rules(instance_id, acknowledge_subnet_wide=True)` adds
+  the subnet rules an app still needs, after you confirm that a subnet rule admits traffic to every server in the
+  subnet (a required keyword, never defaulted); Pantech never changes subnet rules by itself. `InstanceApp` carries
+  `subnet_id`, `subnet_access`, `required_subnet_rules` (`InstanceAppSubnetRule`) and `added_subnet_rule_ids`.
+  `APP_ERROR_CODES` gains `SUBNET_WIDE_ACKNOWLEDGEMENT_REQUIRED`, `APP_NOT_IN_VPC`, `APP_SERVER_NOT_ACTIVE`,
+  `FIREWALL_RULES_NOT_SUPPORTED` and `RULE_NUMBER_TAKEN`. The README explains the release-then-delete of a VPC app
+  instance with a public IP.
+- `tunnels.domains.verify` may raise `TUNNEL_DOMAIN_TAKEN`, and a secret credential's `login_command` never carries
+  the secret (it stays hidden from `repr()` and logs).
 - Pantech Tunnel: `tunnels.list`, `list_all`, `create`, `get`, `update`, `delete` and `get_summary`;
   `tunnels.domains.list`, `list_all`, `add`, `update`, `verify` and `remove`; `tunnels.credentials.list`,
   `list_all`, `create` (never retried; `secret`, `enrollment_code` and `login_command` are hidden from `repr()` and

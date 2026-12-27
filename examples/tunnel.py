@@ -45,8 +45,10 @@ def main() -> int:
                 f.write(secret)
             print(f"Credential {credential['id']}: secret written to {args.credential_file}")
 
+            # The secret goes in on standard input, never as an argument, so it
+            # stays out of shell history and the process list.
             print("\nOn the machine that runs the service:")
-            print(f'  pantech-tunnel login --credential "$(cat {args.credential_file})"')
+            print(f"  pantech-tunnel login --credential - < {args.credential_file}")
             print(f"  pantech-tunnel http {args.port} --name {tunnel['name']}")
 
             summary = client.tunnels.get_summary()

@@ -243,7 +243,11 @@ ImageErrorCode = Literal[
 # ``INVALID_APP_ADMIN_EMAIL``…) come as a ``422 VALIDATION_FAILED`` whose
 # ``errors`` entry carries the code and names the field.
 # ``APP_CREDENTIALS_ALREADY_SHOWN`` is a 410 (``GoneError``): the password was
-# shown once and deleted.
+# shown once and deleted. ``instances.app.add_subnet_rules`` adds
+# ``SUBNET_WIDE_ACKNOWLEDGEMENT_REQUIRED`` (422, field
+# ``acknowledge_subnet_wide``), ``APP_NOT_IN_VPC`` and ``APP_SERVER_NOT_ACTIVE``
+# (409), and the subnet rule codes ``FIREWALL_RULES_NOT_SUPPORTED`` (409) and
+# ``RULE_NUMBER_TAKEN`` (422: call again).
 AppErrorCode = Literal[
     "APPS_NOT_ENABLED",
     "APPS_UNAVAILABLE",
@@ -263,6 +267,11 @@ AppErrorCode = Literal[
     "APP_DOMAIN_NOT_SUPPORTED",
     "INVALID_APP_ADMIN_ACCESS_CIDR",
     "APP_ADMIN_ACCESS_REQUIRED",
+    "SUBNET_WIDE_ACKNOWLEDGEMENT_REQUIRED",
+    "APP_NOT_IN_VPC",
+    "APP_SERVER_NOT_ACTIVE",
+    "FIREWALL_RULES_NOT_SUPPORTED",
+    "RULE_NUMBER_TAKEN",
 ]
 
 # The problem ``code``s of Pantech Tunnel. ``TUNNELS_NOT_ENABLED``: the preview

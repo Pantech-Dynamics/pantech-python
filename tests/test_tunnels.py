@@ -155,6 +155,13 @@ def test_tunnel_domain_not_verified(make_client) -> None:  # type: ignore[no-unt
     assert exc.value.code == "TUNNEL_DOMAIN_NOT_VERIFIED"
 
 
+def test_tunnel_domain_verify_taken_elsewhere(make_client) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(problem(409, "TUNNEL_DOMAIN_TAKEN", "The host name is verified on another tunnel."))
+    with pytest.raises(pantech.ConflictError) as exc:
+        make_client(rec).tunnels.domains.verify("tun_1", "tud_1")
+    assert exc.value.code == "TUNNEL_DOMAIN_TAKEN"
+
+
 def test_create_credential_hides_the_secret(make_client, caplog) -> None:  # type: ignore[no-untyped-def]
     rec = Recorder(json_response(201, credential()))
     with caplog.at_level(logging.DEBUG, logger="pantech"):
