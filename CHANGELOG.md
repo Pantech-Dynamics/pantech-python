@@ -6,12 +6,14 @@ All notable changes to the `pantech` package. The newest version heading
 
 ## Unreleased
 
+## 0.17.0 (2026-12-27)
+
+### Security
+
 - Security: response bodies are read as a stream and capped at `max_response_bytes` (default 32 MiB, as in the Go
   and JavaScript SDKs; measured after decompression): a larger one is abandoned once past the limit and raises
   `PantechError`. Error bodies are read up to 1 MiB. Redirects are never followed, even with an `http_client` set
   to follow them; a `3xx` raises `APIError` explaining why.
-
-## 0.17.0 (2026-12-27)
 
 - Custom images: `catalog.get_image`, `catalog.create_image` (from a stopped instance or a snapshot of its main
   disk), `catalog.update_image` and `catalog.delete_image`; `catalog.list_images(visibility=...)` (`all`, `public`
