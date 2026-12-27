@@ -527,8 +527,8 @@ client.functions.deploy(
 )
 # Or a zip of a folder, with requirements.txt installed at build:
 # client.functions.deploy_zip(fn["id"], {"runtime": "python3.14"}, Path("fn.zip").read_bytes())
-# Runtimes: nodejs22, nodejs24, python3.12, python3.13, python3.14, bun1.3, go1.25,
-# ruby3.3 and php8.4. A zip's package.json, requirements.txt, go.mod, Gemfile or
+# Runtimes: nodejs22, nodejs24, python3.12, python3.13, python3.14, bun1.3, go1.27,
+# ruby3.3 and php8.4 (go1.25 still deploys but is deprecated). A zip's package.json, requirements.txt, go.mod, Gemfile or
 # composer.json dependencies are installed at build.
 
 result = client.functions.invoke(fn["id"], {"query": {"name": "Ada"}})

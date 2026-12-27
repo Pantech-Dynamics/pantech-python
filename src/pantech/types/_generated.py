@@ -1619,7 +1619,16 @@ class DeployFunctionRequestSource(TypedDict):
 class _DeployFunctionRequestRequired(TypedDict):
     # The language runtime and version.
     runtime: Literal[
-        "nodejs22", "nodejs24", "python3.12", "python3.13", "python3.14", "bun1.3", "go1.25", "ruby3.3", "php8.4"
+        "nodejs22",
+        "nodejs24",
+        "python3.12",
+        "python3.13",
+        "python3.14",
+        "bun1.3",
+        "go1.25",
+        "go1.27",
+        "ruby3.3",
+        "php8.4",
     ]
 
 
@@ -1646,7 +1655,16 @@ class DeployFunctionRequest(_DeployFunctionRequestRequired, total=False):
 class _DeployFunctionSettingsRequired(TypedDict):
     # The language runtime and version.
     runtime: Literal[
-        "nodejs22", "nodejs24", "python3.12", "python3.13", "python3.14", "bun1.3", "go1.25", "ruby3.3", "php8.4"
+        "nodejs22",
+        "nodejs24",
+        "python3.12",
+        "python3.13",
+        "python3.14",
+        "bun1.3",
+        "go1.25",
+        "go1.27",
+        "ruby3.3",
+        "php8.4",
     ]
 
 
@@ -2020,7 +2038,16 @@ class FunctionVersion(TypedDict):
     number: int
     # The language runtime and version.
     runtime: Literal[
-        "nodejs22", "nodejs24", "python3.12", "python3.13", "python3.14", "bun1.3", "go1.25", "ruby3.3", "php8.4"
+        "nodejs22",
+        "nodejs24",
+        "python3.12",
+        "python3.13",
+        "python3.14",
+        "bun1.3",
+        "go1.25",
+        "go1.27",
+        "ruby3.3",
+        "php8.4",
     ]
     # What is called on each request.
     handler: str
@@ -2042,6 +2069,9 @@ class FunctionVersion(TypedDict):
     created_at: str
     # When its build finished; null while building.
     finished_at: Optional[str]
+    # Set when the version's runtime is deprecated: deploys to it keep working, and this says
+    # which runtime to move to.
+    runtime_notice: Optional[str]
 
 
 class FunctionInvocationSummary(TypedDict):

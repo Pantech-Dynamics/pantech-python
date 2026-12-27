@@ -12688,7 +12688,16 @@ class FunctionsResource(FunctionsHelpers):
         function_id: str,
         *,
         runtime: Literal[
-            "nodejs22", "nodejs24", "python3.12", "python3.13", "python3.14", "bun1.3", "go1.25", "ruby3.3", "php8.4"
+            "nodejs22",
+            "nodejs24",
+            "python3.12",
+            "python3.13",
+            "python3.14",
+            "bun1.3",
+            "go1.25",
+            "go1.27",
+            "ruby3.3",
+            "php8.4",
         ],
         handler: Union[str, NotGiven] = NOT_GIVEN,
         memory_mib: Union[int, NotGiven] = NOT_GIVEN,

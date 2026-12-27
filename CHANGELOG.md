@@ -6,6 +6,8 @@ All notable changes to the `pantech` package. The newest version heading
 
 ## Unreleased
 
+- Functions: `runtime` accepts `"go1.27"` (Go 1.27); `"go1.25"` is deprecated but still deploys. `FunctionVersion` has `runtime_notice`, the API's notice on a version whose runtime is deprecated.
+
 ## 0.17.0 (2026-12-27)
 
 ### Security
