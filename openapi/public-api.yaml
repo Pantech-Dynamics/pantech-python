@@ -2024,8 +2024,26 @@ paths:
                 $ref: "#/components/schemas/Accepted"
         401:
           $ref: "#/components/responses/Unauthenticated"
+        409:
+          description: |-
+            `ACCOUNT_SUSPENDED`: an invoice is overdue, or the organization was suspended for non-payment. Pay the outstanding invoice in the console, then retry.
+            `DATABASE_RESIZE_IN_PROGRESS`: a plan resize of this database is already running. Wait for its operation to finish, then retry.
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/Problem"
         413:
           $ref: "#/components/responses/PayloadTooLarge"
+        422:
+          description: |-
+            `VALIDATION_FAILED`: a field is invalid. Each entry of `errors` names the `field` and its `code`:
+            `plan_slug` `INVALID_DATABASE_RESIZE`: the plan does not exist, is not active, or is the database's current plan. Choose another active plan from `GET /public/v1/plans`.
+            `plan_slug` `DATABASE_RESIZE_STORAGE_CAP_EXCEEDED`: the database's current storage is larger than the target plan allows, and storage cannot shrink. Choose a plan that supports the current `data_volume_size_gb`.
+            `UNKNOWN_FIELD`: the body has a field this endpoint does not take (named in `field`). Remove it or fix its spelling.
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/Problem"
   /public/v1/databases/{database_id}/metrics:
     get:
       tags:
@@ -17614,11 +17632,20 @@ paths:
         401:
           $ref: "#/components/responses/Unauthenticated"
         403:
-          $ref: "#/components/responses/Forbidden"
+          description: |-
+            `INSUFFICIENT_SCOPE`: the API key lacks the `write` scope. Use a key with that scope.
+            `FORBIDDEN`: the member who created the key may not do this in the organization. Use a key created by an owner or admin.
+            `ACCESS_DENIED`: this key or member may not create load balancers or, when `security` is sent, may not change load balancer security (`load_balancers:UpdateSecurity`). Ask an owner or admin for that permission, or leave `security` out.
+            `AI_APPS_DISABLED`: the organization has turned AI app access off, and this request was made with an AI app's key or sent by Pantech's MCP server. An owner can turn it on in the console under Organization › AI apps.
+            `LOAD_BALANCER_SECURITY_NOT_ENABLED`: `security` turns something on, and load balancer security is not enabled for your organization yet. Leave `security` out, or contact support to have it turned on.
+          content:
+            "application/problem+json":
+              schema:
+                $ref: "#/components/schemas/Problem"
         404:
           description: |-
             `RESOURCE_NOT_FOUND`: the public IP, subnet or an instance does not exist in your organization. Check the ids.
-            `NOT_FOUND`: load balancers are not offered on this platform yet.
+            `NOT_FOUND`: load balancers are not offered on this platform yet, or `security` turns something on and load balancer security is not offered on this platform yet (leave `security` out).
           content:
             "application/problem+json":
               schema:
@@ -17661,6 +17688,11 @@ paths:
             `certificate_id` `LOAD_BALANCER_TLS_FIELDS_NOT_ALLOWED`: `certificate_id`, `tls_policy` and `redirect_http` apply to `https` listeners only.
             `tls_policy` `INVALID_TLS_POLICY`: use `modern` or `tls13`.
             `public_port` `LOAD_BALANCER_PORT_RESERVED`: an `appliance` load balancer cannot listen on 8404 or 8405; those ports run the load balancer itself. With `redirect_http`, port 80 is the redirect's and cannot be the listener's.
+            `security.*` (such as `security.waf.mode` or `security.rate_limits[0].path_prefix`): `INVALID_WAF_MODE`, `INVALID_PARANOIA_LEVEL`, `INVALID_BODY_INSPECT_LIMIT`, `TOO_MANY_RULE_IDS`, `INVALID_RULE_ID`, `TOO_MANY_EXCLUSIONS`, `INVALID_PATH_PREFIX`, `INVALID_RULE_IDS`, `TOO_MANY_RATE_LIMITS`, `INVALID_RATE_LIMIT`, `INVALID_RATE_LIMIT_WINDOW`, `INVALID_RATE_LIMIT_KEY`, `INVALID_RATE_LIMIT_ACTION`, `INVALID_CIDR`, `TOO_MANY_CIDRS`, `INVALID_COUNTRY`, `TOO_MANY_COUNTRIES`, `GEO_BOTH_LISTS`, `GEO_NEEDS_WAF`, `INVALID_TRUSTED_PROXY_PRESET`, `INVALID_TRUSTED_PROXY_HEADER`, `INVALID_CIDR_PRESET`: the same rules as `PUT /public/v1/load-balancers/{load_balancer_id}/security`. Every field is checked, even when the settings turn nothing on.
+            `security` `LOAD_BALANCER_SECURITY_NOT_SUPPORTED`: security works on HTTP requests, so it needs an `https` `appliance` load balancer. Send `protocol` `https` with `kind` `appliance`, or leave `security` out.
+            `security.waf.mode` `LOAD_BALANCER_WAF_UNAVAILABLE`: WAF is not offered in this zone yet. Create the load balancer without WAF (`waf.mode` `off`), or in another zone.
+            `security.waf.mode` `LOAD_BALANCER_WAF_APPLIANCE_TOO_SMALL`: WAF needs an appliance of at least 2 vCPUs built for WAF, and this zone cannot build one. Create the load balancer without WAF, or in another zone.
+            `security.geo` `LOAD_BALANCER_GEO_TOO_LARGE`: the selected countries have more than 150,000 address ranges. Choose fewer countries, or allow the countries you serve instead of blocking the others.
             `UNKNOWN_FIELD`: the body has a field this endpoint does not take (named in `field`). Remove it or fix its spelling.
           content:
             "application/problem+json":
@@ -17673,6 +17705,7 @@ paths:
             `SERVICE_UNAVAILABLE`: request quota storage is unavailable. Wait a few seconds, then retry.
             `PROVISIONING_UNAVAILABLE`: the provisioning service is temporarily unavailable. Wait a few seconds, then retry with the same `Idempotency-Key`.
             `CERTIFICATES_UNAVAILABLE`: an `https` listener needs certificates, which are not available on this platform yet. Use `tcp`, or try again later.
+            `SECURITY_DATA_UNAVAILABLE`: the Cloudflare ranges or country data that `security` uses are not available right now, and nothing was created. Retry after `Retry-After` seconds with the same `Idempotency-Key`.
           content:
             "application/problem+json":
               schema:
@@ -37400,7 +37433,7 @@ paths:
         409:
           description: |-
             `TUNNEL_DOMAIN_NOT_VERIFIED`: a record was not found yet; `errors` names `cname` and/or `txt`.
-            `TUNNEL_DOMAIN_TAKEN`: the host name is verified on another tunnel, so this domain cannot serve it. Remove this domain, or remove the name from the other tunnel first.
+            `TUNNEL_DOMAIN_TAKEN`: the host name was verified on another tunnel first. Remove it there, then check this domain again.
           content:
             "application/problem+json":
               schema:
