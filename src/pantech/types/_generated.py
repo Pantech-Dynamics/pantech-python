@@ -12,6 +12,16 @@ __all__ = [
     "AddTunnelDomainRequest",
     "AddressRotation",
     "AddressRotationEvent",
+    "Alert",
+    "AlertChannels",
+    "AlertFact",
+    "AlertLink",
+    "AlertList",
+    "AlertParamSpec",
+    "AlertParameters",
+    "AlertRule",
+    "AlertRuleList",
+    "AlertTypeSpec",
     "App",
     "AppCredentials",
     "AppLicence",
@@ -26,6 +36,13 @@ __all__ = [
     "AttachIamPolicyRequest",
     "AttachPublicIPRequest",
     "AttachVolumeRequest",
+    "AuditLogEntry",
+    "AuditLogEntryAccountSecurity",
+    "AuditLogEntryActor",
+    "AuditLogEntryLocation",
+    "AuditLogEntrySignIn",
+    "AuditLogEntryTarget",
+    "AuditLogList",
     "Bucket",
     "BucketImport",
     "BucketImportDestination",
@@ -91,6 +108,7 @@ __all__ = [
     "CopyAccessSetup",
     "CopyBucketObjectBody",
     "CopyBucketObjectResponse",
+    "CreateAlertRuleRequest",
     "CreateBucketDomainBody",
     "CreateBucketFolderBody",
     "CreateBucketFolderResponse",
@@ -162,6 +180,7 @@ __all__ = [
     "DatabaseAccessRuleRequest",
     "DatabaseAlertRule",
     "DatabaseAlertRuleSaved",
+    "DatabaseAlertRulesPointer",
     "DatabaseBlueGreenDeployment",
     "DatabaseEffectiveAccessRule",
     "DatabaseEncryptionKey",
@@ -331,7 +350,15 @@ __all__ = [
     "KubernetesCluster",
     "KubernetesClusterAddon",
     "KubernetesClusterAddonList",
+    "KubernetesClusterCostInsights",
+    "KubernetesClusterCostRecommendations",
+    "KubernetesClusterCosts",
+    "KubernetesClusterCostsCoverage",
+    "KubernetesClusterCostsForecast",
     "KubernetesClusterList",
+    "KubernetesCostDay",
+    "KubernetesCostItem",
+    "KubernetesCostStatus",
     "KubernetesFixedNodeSize",
     "KubernetesMove",
     "KubernetesMoveDetail",
@@ -349,10 +376,12 @@ __all__ = [
     "KubernetesMoveVolume",
     "KubernetesNode",
     "KubernetesNodePool",
+    "KubernetesNodePoolCostAdvice",
     "KubernetesNodePoolList",
     "KubernetesNodePoolTaint",
     "KubernetesVersion",
     "KubernetesVersionList",
+    "KubernetesWorkloadCostRecommendation",
     "ListBucketDomainsResponse",
     "ListBucketMultipartUploadsResponse",
     "ListBucketMultipartUploadsResponseUploadsItem",
@@ -553,6 +582,7 @@ __all__ = [
     "SetDomainNameServersRequest",
     "SetFunctionSecretsRequest",
     "SetFunctionSecretsRequestSecretsItem",
+    "SetKubernetesCostInsightsRequest",
     "SetRegistryNamespaceRequest",
     "SignBucketMultipartPartBody",
     "SignBucketMultipartPartResponse",
@@ -589,6 +619,7 @@ __all__ = [
     "TunnelSummary",
     "TunnelSummaryPrices",
     "TunnelTraffic",
+    "UpdateAlertRuleRequest",
     "UpdateBucketDomainBody",
     "UpdateBucketNotificationBody",
     "UpdateBucketRequest",
@@ -2725,6 +2756,191 @@ class ToggleKubernetesAddonRequest(TypedDict):
     enabled: bool
 
 
+class KubernetesCostStatus(TypedDict):
+    # How collection is going; see `GET …/cost-insights`.
+    state: Literal[
+        "collecting", "waiting", "off", "paused", "excluded", "not_running", "unreachable", "usage_unavailable"
+    ]
+    # Your setting: true until you turn it off.
+    enabled: bool
+    # Usage is measured, not only requests (the metrics-server add-on answers).
+    usage_available: bool
+    # When the cluster was last measured; null when never.
+    last_sample_at: Optional[str]
+
+
+class KubernetesClusterCostsForecast(TypedDict):
+    """This month's projection; null before a first complete day, or when unpriced."""
+
+    # `YYYY-MM`.
+    month: str
+    # What the month has cost so far.
+    month_to_date_minor: int
+    # The month so far plus the daily mean for each day left.
+    projected_month_minor: int
+    # How many complete days the daily mean is of (at most 7).
+    basis_days: int
+
+
+class KubernetesClusterCostsCoverage(TypedDict):
+    # Node-hours measured in the window.
+    observed_node_hours: float
+
+
+class KubernetesCostItem(TypedDict):
+    # The namespace; null when its name is no longer known.
+    namespace: Optional[str]
+    # The workload's name when grouped by workload, else null.
+    workload: Optional[str]
+    # The workload's kind when grouped by workload, else null.
+    kind: Optional[str]
+    # Its cost in minor units: `cpu_cost_minor + memory_cost_minor`.
+    cost_minor: Optional[int]
+    # Of it, CPU.
+    cpu_cost_minor: Optional[int]
+    # Of it, memory.
+    memory_cost_minor: Optional[int]
+    # CPU requested, in core-hours.
+    cpu_request_core_hours: float
+    # CPU used, in core-hours.
+    cpu_used_core_hours: float
+    # Memory requested, in GiB-hours.
+    memory_request_gib_hours: float
+    # Memory used (working set), in GiB-hours.
+    memory_used_gib_hours: float
+    # The most container restarts seen at once on a day.
+    restarts: int
+    # The most containers seen at once on a day whose last stop was for running out of memory.
+    oom_kills: int
+
+
+class KubernetesCostDay(TypedDict):
+    # The day (UTC).
+    date: str
+    # The day's cost: `allocated_minor + idle_minor + shared_minor`.
+    total_minor: Optional[int]
+    # Allocated to workloads.
+    allocated_minor: Optional[int]
+    # Idle worker capacity.
+    idle_minor: Optional[int]
+    # Shared.
+    shared_minor: Optional[int]
+
+
+_KubernetesClusterCostsRequired = TypedDict(
+    "_KubernetesClusterCostsRequired",
+    {
+        # The cluster's id.
+        "cluster_id": str,
+        # `NGN` or `USD`: what this account pays in.
+        "currency": Optional[str],
+        # The first day.
+        "from": str,
+        # The day after the last.
+        "to": str,
+        # What `items` are.
+        "group_by": Literal["namespace", "workload"],
+        "status": KubernetesCostStatus,
+        # False when the nodes cannot be priced right now: every amount is then null.
+        "priced": bool,
+        # What the cluster's nodes cost over the window, in minor units, before VAT.
+        "total_minor": Optional[int],
+        # The part your workloads were allocated: the sum of `items`.
+        "allocated_minor": Optional[int],
+        # Worker capacity no workload held.
+        "idle_minor": Optional[int],
+        # What runs the cluster: system namespaces, capacity the nodes keep back for Kubernetes,
+        # and the control node.
+        "shared_minor": Optional[int],
+        # Per namespace or workload, costliest first.
+        "items": List[KubernetesCostItem],
+        # Per day measured, oldest first.
+        "daily": List[KubernetesCostDay],
+        # This month's projection; null before a first complete day, or when unpriced.
+        "forecast": Optional[KubernetesClusterCostsForecast],
+        "coverage": KubernetesClusterCostsCoverage,
+    },
+)
+
+
+class KubernetesClusterCosts(_KubernetesClusterCostsRequired):
+    pass
+
+
+class KubernetesClusterCostRecommendations(TypedDict):
+    # The cluster's id.
+    cluster_id: str
+    status: KubernetesCostStatus
+    # The currency of `monthly_saving_minor`; null when unpriced.
+    currency: Optional[str]
+    # Container request recommendations, the largest saving first.
+    workloads: List[KubernetesWorkloadCostRecommendation]
+    # Advice per node pool; the cluster's own workers are the pool with a null `pool_id`.
+    node_pools: List[KubernetesNodePoolCostAdvice]
+
+
+class KubernetesWorkloadCostRecommendation(TypedDict):
+    # The namespace; null when its name is no longer known.
+    namespace: Optional[str]
+    # The workload.
+    workload: Optional[str]
+    # The workload's kind.
+    kind: Optional[str]
+    # The container.
+    container: Optional[str]
+    # Which request.
+    resource: Literal["cpu", "memory"]
+    # The unit of the requests and the limit.
+    unit: Literal["cores", "bytes"]
+    # What it requests now.
+    current_request: float
+    # What it could request; null when there is no recommendation.
+    recommended_request: Optional[float]
+    # Its limit; 0 when it has none.
+    limit: float
+    # The change from the current request, in percent.
+    change_percent: Optional[float]
+    # What to do.
+    action: Literal["increase", "decrease", "keep"]
+    # Why, in one sentence.
+    reason: str
+    # What a decrease saves a month across its replicas at this cluster's node prices; null for
+    # an increase or when unpriced.
+    monthly_saving_minor: Optional[int]
+
+
+class KubernetesNodePoolCostAdvice(TypedDict):
+    # The node pool's id; null for the cluster's own workers.
+    pool_id: Optional[str]
+    # The pool's name; `default` for the cluster's own workers.
+    name: str
+    # Its workers now.
+    workers: int
+    # The advice.
+    verdict: Literal["right_size", "too_small", "too_big", "not_enough_data"]
+    # Why, in one sentence.
+    reason: str
+    # The share of its workers' allocatable CPU its workloads held over the last week.
+    cpu_allocated_percent: Optional[float]
+    # The same for memory.
+    memory_allocated_percent: Optional[float]
+    # The workers to run instead; null when none is suggested.
+    suggested_workers: Optional[int]
+
+
+class KubernetesClusterCostInsights(TypedDict):
+    # The cluster's id.
+    cluster_id: str
+    # Whether its costs are collected (your setting).
+    enabled: bool
+    status: KubernetesCostStatus
+
+
+class SetKubernetesCostInsightsRequest(TypedDict):
+    # True to collect the cluster's costs, false to stop and remove its cost add-on.
+    enabled: bool
+
+
 class _ConfigureKubernetesEndpointAccessRequestRequired(TypedDict):
     # Endpoint access mode.
     endpoint_access: Literal["public", "private", "dual"]
@@ -2761,7 +2977,7 @@ class _CreatePublicIPRequestRequired(TypedDict):
 class CreatePublicIPRequest(_CreatePublicIPRequestRequired, total=False):
     # `static_nat` maps every port to one instance (`instance_id`).
     purpose: Literal["static_nat", "port_forwarding", "load_balancer"]
-    # For `static_nat` only: an instance in `network_id` without a public IP.
+    # For `static_nat` only: an instance in `network_id`.
     instance_id: str
 
 
@@ -3082,7 +3298,8 @@ class _DatabaseRequired(TypedDict):
     engine: Literal["postgresql", "mysql", "mariadb", "valkey"]
     # The engine's version line, e.g. `18` or `8.4`.
     version: str
-    # The TCP port to connect to: 5432 for PostgreSQL, 3306 for MySQL and MariaDB.
+    # The TCP port to connect to: 5432 for PostgreSQL, 3306 for MySQL and MariaDB, 6379 for
+    # Valkey (TLS only), or `custom_port` when set.
     port: int
     # The plan setting its vCPU and memory.
     plan_id: str
@@ -3123,6 +3340,15 @@ class Database(_DatabaseRequired, total=False):
     # True when the database refuses plaintext connections and presents a certificate for its
     # hostname that chains to *Get the database CA certificate*.
     tls_required: bool
+    # For a MySQL or MariaDB database reached by its host name from the internet: its own port,
+    # from 3307 to 3999, for clients that cannot send the host name over TLS (older drivers
+    # built on libmysqlclient before 8.1, or a connection without TLS). null otherwise.
+    fallback_port: Optional[int]
+    # null normally. `switching_over` while a blue-green switchover of the database is running,
+    # `failing_over` while a failover is: from its start until it finishes or is rolled back (at
+    # most about ten minutes for a switchover), connections may be refused and writes are not
+    # accepted.
+    availability: Optional[str]
 
 
 class DatabaseAccessRule(TypedDict):
@@ -3130,7 +3356,7 @@ class DatabaseAccessRule(TypedDict):
     cidr: str
     # Always `tcp`.
     protocol: Literal["tcp"]
-    # The engine's port: 5432 or 3306.
+    # The engine's port: 5432, 3306 or 6379.
     port: int
 
 
@@ -3139,7 +3365,7 @@ class DatabaseEffectiveAccessRule(TypedDict):
     cidr: str
     # Always `tcp`.
     protocol: Literal["tcp"]
-    # The engine's port: 5432 or 3306.
+    # The engine's port: 5432, 3306 or 6379.
     port: int
     # Where the range comes from: `access_rule`, or `security_group:` followed by the group's id
     # (e.g. `security_group:sg_…`).
@@ -3216,7 +3442,8 @@ class DatabaseEngine(TypedDict):
     # Whether a database of this engine can be restored from a snapshot or copied at a point in
     # time (`source_snapshot_id` or `restore_from_database_id` in *Create a database*).
     restore_available: bool
-    # Version lines offered for new databases, long-term-support lines only.
+    # Version lines offered for new databases: long-term-support lines for the SQL engines, the
+    # newest stable line for Valkey.
     versions: List[DatabaseEngineVersionsItem]
     # The data disk sizes a new database of this engine may have, per zone: use them for
     # `storage_gb` in *Create a database* and *Grow a database's storage*.
@@ -4453,7 +4680,8 @@ class RateCardMetersItemPricesItem(TypedDict):
 class RateCardMetersItem(TypedDict):
     meter: str
     # `compute`, `block_storage`, `networking`, `dns`, `object_storage`, `databases`,
-    # `functions` or `container_registry`.
+    # `functions`, `container_registry` or `pro` (Pantech Pro, a month per organization; listed
+    # only while Pro is switched on for customers).
     product: str
     name: str
     # `charge`, or `credit` for a discount (negative amounts).
@@ -4782,6 +5010,92 @@ class GoalProposalList(TypedDict):
     next_cursor: Optional[str]
 
 
+class AuditLogEntryActor(TypedDict):
+    kind: Literal["member", "api_key"]
+    user_id: Optional[str]
+    name: Optional[str]
+    email: Optional[str]
+    api_key_id: Optional[str]
+    api_key_name: Optional[str]
+
+
+class AuditLogEntryTarget(TypedDict, total=False):
+    # The id prefix of what was acted on (`sshk`, `vm`).
+    type: str
+    id: Optional[str]
+    name: Optional[str]
+
+
+class AuditLogEntryLocation(TypedDict, total=False):
+    """Approximate, from a local location database; the address is never sent elsewhere."""
+
+    city: Optional[str]
+    country_code: Optional[str]
+    country_name: Optional[str]
+    network: Optional[str]
+
+
+class AuditLogEntrySignIn(TypedDict, total=False):
+    method: Optional[str]
+    second_factor: Optional[str]
+    failure_reason: Optional[str]
+    browser: Optional[str]
+    os: Optional[str]
+    new_country: bool
+    new_device: bool
+    impossible_travel: bool
+
+
+class AuditLogEntryAccountSecurity(TypedDict, total=False):
+    """Set on an account_security row: never a code, an address or anything the member typed."""
+
+    factor_type: Optional[str]
+    # For a removal: whether two-factor stays on.
+    mfa_enabled: Optional[bool]
+    # Whether the change signed the member out of every session.
+    sessions_revoked: bool
+    browser: Optional[str]
+    os: Optional[str]
+
+
+class AuditLogEntry(TypedDict):
+    # Opaque; unique within the log.
+    id: str
+    # action: a change made through the console or the API; sign_in: a member's sign-in attempt;
+    # account_security: a member's own security change (password, two-factor, passkeys, recovery
+    # codes, email, sessions signed out).
+    kind: Literal["action", "sign_in", "account_security"]
+    occurred_at: str
+    summary: str
+    actor: AuditLogEntryActor
+    # A dotted action name (`ssh-keys.create`, `instances.stop`), `sign_in.succeeded` /
+    # `sign_in.failed`, or an `account_security.` action: `password_changed`, `password_reset`,
+    # `mfa_added`, `mfa_removed`, `passkey_added`, `passkey_removed`, `mfa_reset_by_email`,
+    # `recovery_codes_regenerated`, `email_changed`, `sessions_revoked`.
+    action: str
+    target: Optional[AuditLogEntryTarget]
+    outcome: Literal["allowed", "refused"]
+    result: Literal["succeeded", "failed", "denied", "success", "failure"]
+    status: Optional[int]
+    error_code: Optional[str]
+    ip: Optional[str]
+    user_agent: Optional[str]
+    # Approximate, from a local location database; the address is never sent elsewhere.
+    location: Optional[AuditLogEntryLocation]
+    request_id: Optional[str]
+    sign_in: Optional[AuditLogEntrySignIn]
+    # Set on an account_security row: never a code, an address or anything the member typed.
+    account_security: Optional[AuditLogEntryAccountSecurity]
+    # Extra JSON kept by older audit sources (a before and after state), or null.
+    detail: Optional[Dict[str, Any]]
+
+
+class AuditLogList(TypedDict):
+    data: List[AuditLogEntry]
+    # Null on the last page.
+    next_cursor: Optional[str]
+
+
 class ProblemErrorsItem(TypedDict):
     # The request field, e.g. `plan_slug`.
     field: str
@@ -4809,6 +5123,22 @@ class _ProblemRequired(TypedDict):
 class Problem(_ProblemRequired, total=False):
     """Every error is an RFC 9457 problem document (`application/problem+json`)."""
 
+    # Present on `TOP_UP_LIMIT_REACHED` and `TOP_UP_COOLDOWN`: when a card top-up may be tried
+    # again (RFC 3339, UTC).
+    retry_after: str
+    # Present on `PRO_RENEWAL_REQUIRED`: when Pantech Pro lapses unless renewed.
+    grace_until: Optional[str]
+    # Present on `PRO_RENEWAL_REQUIRED` (null when the caller may not read Pro): how much more
+    # credit the month needs, in minor units of `currency`.
+    amount_needed_minor: Optional[int]
+    # Present on `PRO_RENEWAL_REQUIRED` (null when the caller may not read Pro): the month's
+    # total with VAT, in minor units.
+    total_minor: Optional[int]
+    # Present on `PRO_RENEWAL_REQUIRED` (null when the caller may not read Pro): the
+    # organization's credit, in minor units.
+    credit_balance_minor: Optional[int]
+    # Present on `PRO_RENEWAL_REQUIRED`: `NGN` or `USD` (null when the caller may not read Pro).
+    currency: Optional[str]
     # Present on `VALIDATION_FAILED`: one entry per invalid field.
     errors: List[ProblemErrorsItem]
 
@@ -4839,6 +5169,11 @@ class PublicIP(_PublicIPRequired, total=False):
     network_name: Optional[str]
     # The public IPv4 address; null until allocated.
     address: Optional[str]
+    # Private IPv4 on the VM's NIC that this static_nat address maps to; null when detached or
+    # not yet applied.
+    guest_ip: Optional[str]
+    # True when guest_ip is a secondary NIC IP that must also be configured inside the guest OS.
+    is_secondary_ip: bool
     # static_nat: the instance it maps to; null while it is detached (still yours, and billed
     # once).
     instance_id: Optional[str]
@@ -5546,6 +5881,160 @@ class Webhook(TypedDict):
 class WebhookWithSecret(Webhook):
     # The signing secret (`whsec_…`).
     secret: Optional[str]
+
+
+class AlertParameters(TypedDict, total=False):
+    """A rule's parameters."""
+
+    # vm_burst (2 to 1000), delete_burst (2 to 1000), failed_sign_ins (2 to 1000).
+    count: int
+    # vm_burst, delete_burst, failed_sign_ins: 1 to 1440.
+    window_minutes: int
+    # spend_spike: 0 (off) or 110 to 10000; high_egress: 150 to 100000.
+    multiplier_percent: int
+    # spend_spike: minor units; 0 means none.
+    daily_budget_minor: int
+    # spend_spike: minor units; 0 means none.
+    monthly_budget_minor: int
+    # api_key_new_location: 1 to 90.
+    lookback_days: int
+    # high_egress: 1 to 10000000.
+    floor_mb: int
+
+
+class AlertChannels(TypedDict, total=False):
+    # Email the recipients (members with a verified address only).
+    email: bool
+    # Empty (the default) means the active owners and admins.
+    email_recipients: List[str]
+    # An in-app notice for the same people.
+    inbox: bool
+    # Send `alert.fired` to the organization's webhooks that subscribe to it.
+    webhook: bool
+
+
+class AlertParamSpec(TypedDict):
+    name: str
+    description: str
+    default: int
+    min: int
+    max: int
+
+
+class AlertTypeSpec(TypedDict):
+    type: str
+    title: str
+    description: str
+    cadence: Literal["minute", "hour"]
+    severity: Literal["info", "warning", "critical"]
+    parameters: List[AlertParamSpec]
+
+
+class AlertRule(TypedDict):
+    # alr_…
+    id: str
+    type: Literal[
+        "vm_burst",
+        "delete_burst",
+        "spend_spike",
+        "sign_in_new_country",
+        "failed_sign_ins",
+        "api_key_new_location",
+        "team_change",
+        "risky_network",
+        "high_egress",
+    ]
+    title: str
+    enabled: bool
+    # Every parameter of the type, defaults filled in (see AlertParameters).
+    parameters: Dict[str, int]
+    channels: AlertChannels
+    cooldown_minutes: int
+    # Whether the condition held at the last check.
+    firing: bool
+    last_fired_at: Optional[str]
+    last_evaluated_at: Optional[str]
+    created_by_user_id: str
+    version: int
+    created_at: str
+    updated_at: str
+
+
+class DatabaseAlertRulesPointer(TypedDict):
+    """Database alert rules (docs/adr/0231) stay on each database and are listed there; this says where."""
+
+    managed_on: Literal["database"]
+    path: str
+    description: str
+
+
+class _CreateAlertRuleRequestRequired(TypedDict):
+    type: str
+
+
+class CreateAlertRuleRequest(_CreateAlertRuleRequestRequired, total=False):
+    enabled: bool
+    parameters: AlertParameters
+    channels: AlertChannels
+    cooldown_minutes: int
+
+
+class UpdateAlertRuleRequest(TypedDict, total=False):
+    enabled: bool
+    parameters: AlertParameters
+    channels: AlertChannels
+    cooldown_minutes: int
+
+
+class AlertLink(TypedDict):
+    # activity, api_key, resource, sign_ins, team or billing.
+    rel: str
+    label: str
+    # A console path, relative to the console's address.
+    path: str
+
+
+class AlertFact(TypedDict):
+    key: str
+    label: str
+    value: str
+
+
+class Alert(TypedDict):
+    # alt_…
+    id: str
+    rule_id: str
+    type: str
+    severity: Literal["info", "warning", "critical"]
+    test: bool
+    title: str
+    # Plain English, at most 600 characters.
+    summary: str
+    suggested_action: str
+    summary_source: Literal["ai", "template"]
+    facts: List[AlertFact]
+    links: List[AlertLink]
+    channels: AlertChannels
+    occurred_at: str
+    delivered_at: Optional[str]
+    # pending, sent, no_recipients or retrying.
+    delivery_outcome: str
+    acknowledged_at: Optional[str]
+    acknowledged_by_user_id: Optional[str]
+
+
+class AlertRuleList(TypedDict):
+    data: List[AlertRule]
+    # Always null: the list is one page (at most one rule per type).
+    next_cursor: Optional[str]
+    # The catalogue of alert types with their parameters and ranges, as the console shows it.
+    alert_types: List[AlertTypeSpec]
+    database_alert_rules: DatabaseAlertRulesPointer
+
+
+class AlertList(TypedDict):
+    data: List[Alert]
+    next_cursor: Optional[str]
 
 
 class WebhookList(TypedDict):
@@ -7287,6 +7776,10 @@ class IamAction(_IamActionRequired, total=False):
 
     # Only owners and admins may hold the action (`members:ReadSignIns`).
     managers_only: bool
+    # An allow grants the action only by naming it exactly (`audit_logs:Read`,
+    # `audit_logs:ManageStreaming`): no wildcard such as `*` or `*:Read` and not the `read`
+    # member baseline, and an API key only when the key's own policy names it.
+    named_only: bool
     # The action erases data or cannot be undone (every delete, and actions such as
     # `instances:Rebuild`, `certificates:Export` or `tunnels:RevokeCredential`).
     destructive: bool

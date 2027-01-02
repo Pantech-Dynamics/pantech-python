@@ -26,15 +26,23 @@ from .._resource import (
     path_param,
 )
 from .._streaming import ServerSentEvent
-from .._types import NOT_GIVEN, Body, Headers, NotGiven, Query, Timeout
+from .._types import NOT_GIVEN, Body, CSVPage, Headers, NotGiven, Query, Timeout
 from ..types._generated import (
     Accepted,
     AddressRotation,
+    Alert,
+    AlertChannels,
+    AlertList,
+    AlertParameters,
+    AlertRule,
+    AlertRuleList,
     App,
     AppCredentials,
     AppList,
     ApplyKubernetesManifestResponse,
     AppSettings,
+    AuditLogEntry,
+    AuditLogList,
     Bucket,
     BucketImport,
     BucketImportList,
@@ -182,6 +190,9 @@ from ..types._generated import (
     KubernetesCluster,
     KubernetesClusterAddon,
     KubernetesClusterAddonList,
+    KubernetesClusterCostInsights,
+    KubernetesClusterCostRecommendations,
+    KubernetesClusterCosts,
     KubernetesClusterList,
     KubernetesMove,
     KubernetesMoveDetail,
@@ -3899,8 +3910,7 @@ class AsyncPublicIpsResource(AsyncResource):
         Args:
           network_id: The VPC network to allocate the address in.
           purpose: `static_nat` maps every port to one instance (`instance_id`).
-          instance_id: For `static_nat` only: an instance in `network_id` without a public
-              IP.
+          instance_id: For `static_nat` only: an instance in `network_id`.
         """
         return cast(
             "Accepted",
@@ -7809,7 +7819,7 @@ class AsyncKubernetesAddonsResource(AsyncResource):
 
 
 class AsyncKubernetesResource(AsyncResource):
-    """Managed Kubernetes clusters."""
+    """Managed Kubernetes clusters, and what their nodes cost per namespace and workload."""
 
     node_pools: AsyncKubernetesNodePoolsResource
     addons: AsyncKubernetesAddonsResource
@@ -8424,6 +8434,129 @@ class AsyncKubernetesResource(AsyncResource):
             ),
         )
 
+    async def get_costs(
+        self,
+        cluster_id: str,
+        *,
+        from_: Union[str, NotGiven] = NOT_GIVEN,
+        to: Union[str, NotGiven] = NOT_GIVEN,
+        group_by: Union[Literal["namespace", "workload"], NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> KubernetesClusterCosts:
+        """Get a cluster's cost breakdown.
+
+        ``GET /kubernetes-clusters/{cluster_id}/costs``
+
+        Amounts are whole minor units of ``currency``, before VAT (prices are plus VAT), and null
+        when ``priced`` is false; ``forecast`` is null before a first complete day.
+
+        Args:
+          cluster_id: The cluster's id (`k8s_…`).
+          from_: The first day, `YYYY-MM-DD` (UTC).
+          to: The day after the last, `YYYY-MM-DD` (UTC), so it is not included.
+          group_by: `namespace` (the default) or `workload`.
+        """
+        return cast(
+            "KubernetesClusterCosts",
+            await self._client.request(
+                "GET",
+                f"/kubernetes-clusters/{path_param(cluster_id)}/costs",
+                query=merge_params({"from": from_, "to": to, "group_by": group_by}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def get_cost_recommendations(
+        self,
+        cluster_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> KubernetesClusterCostRecommendations:
+        """Get a cluster's cost recommendations.
+
+        ``GET /kubernetes-clusters/{cluster_id}/cost-recommendations``
+
+        ``monthly_saving_minor`` is in minor units, before VAT, and null when it cannot be priced.
+        Nothing is changed for you: apply a change in your manifests.
+
+        Args:
+          cluster_id: The cluster's id (`k8s_…`).
+        """
+        return cast(
+            "KubernetesClusterCostRecommendations",
+            await self._client.request(
+                "GET",
+                f"/kubernetes-clusters/{path_param(cluster_id)}/cost-recommendations",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def get_cost_insights(
+        self,
+        cluster_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> KubernetesClusterCostInsights:
+        """Get a cluster's cost insights setting.
+
+        ``GET /kubernetes-clusters/{cluster_id}/cost-insights``
+
+        Args:
+          cluster_id: The cluster's id (`k8s_…`).
+        """
+        return cast(
+            "KubernetesClusterCostInsights",
+            await self._client.request(
+                "GET",
+                f"/kubernetes-clusters/{path_param(cluster_id)}/cost-insights",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def set_cost_insights(
+        self,
+        cluster_id: str,
+        *,
+        enabled: bool,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> KubernetesClusterCostInsights:
+        """Turn a cluster's cost insights on or off.
+
+        ``PUT /kubernetes-clusters/{cluster_id}/cost-insights``
+
+        Args:
+          cluster_id: The cluster's id (`k8s_…`).
+          enabled: True to collect the cluster's costs, false to stop and remove its cost
+              add-on.
+        """
+        return cast(
+            "KubernetesClusterCostInsights",
+            await self._client.request(
+                "PUT",
+                f"/kubernetes-clusters/{path_param(cluster_id)}/cost-insights",
+                query=merge_params({}, extra_query),
+                body=merge_params({"enabled": enabled}, extra_body),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
 
 class AsyncSshKeysResource(AsyncResource):
     """Keys installed on new instances."""
@@ -8959,6 +9092,504 @@ class AsyncWebhooksResource(AsyncResource):
                 no_replay=True,
                 extra_headers=extra_headers,
                 timeout=timeout,
+            ),
+        )
+
+
+class AsyncAlertsRulesResource(AsyncResource):
+    """Alert rules (Pantech Pro): one per type, each with its parameters, channels and cooldown. Database alert rules stay on each database."""
+
+    async def list(
+        self,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AlertRuleList:
+        """List alert rules.
+
+        ``GET /alert-rules``
+        """
+        return cast(
+            "AlertRuleList",
+            await self._client.request(
+                "GET",
+                "/alert-rules",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_all(
+        self,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AsyncIterator[AlertRule]:
+        """List alert rules, following ``next_cursor`` through every page.
+
+        ``GET /alert-rules``
+        """
+        return self._client._paginate(
+            "/alert-rules", query=merge_params({}, extra_query), extra_headers=extra_headers, timeout=timeout
+        )
+
+    async def create(
+        self,
+        *,
+        type: str,
+        enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        parameters: Union[AlertParameters, NotGiven] = NOT_GIVEN,
+        channels: Union[AlertChannels, NotGiven] = NOT_GIVEN,
+        cooldown_minutes: Union[int, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AlertRule:
+        """Create an alert rule.
+
+        ``POST /alert-rules``
+
+        One rule per type: a second answers ``409 ALERT_RULE_EXISTS``. A retry with the same
+        ``Idempotency-Key`` returns the rule the first attempt created.
+        """
+        return cast(
+            "AlertRule",
+            await self._client.request(
+                "POST",
+                "/alert-rules",
+                query=merge_params({}, extra_query),
+                body=merge_params(
+                    {
+                        "type": type,
+                        "enabled": enabled,
+                        "parameters": parameters,
+                        "channels": channels,
+                        "cooldown_minutes": cooldown_minutes,
+                    },
+                    extra_body,
+                ),
+                idempotency_key=idempotency_key,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def get(
+        self,
+        alert_rule_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AlertRule:
+        """Get an alert rule.
+
+        ``GET /alert-rules/{alert_rule_id}``
+
+        Args:
+          alert_rule_id: The rule's id, e.g. `alr_...`.
+        """
+        return cast(
+            "AlertRule",
+            await self._client.request(
+                "GET",
+                f"/alert-rules/{path_param(alert_rule_id)}",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def update(
+        self,
+        alert_rule_id: str,
+        *,
+        enabled: Union[bool, NotGiven] = NOT_GIVEN,
+        parameters: Union[AlertParameters, NotGiven] = NOT_GIVEN,
+        channels: Union[AlertChannels, NotGiven] = NOT_GIVEN,
+        cooldown_minutes: Union[int, NotGiven] = NOT_GIVEN,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        extra_body: Optional[Body] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AlertRule:
+        """Change an alert rule.
+
+        ``PATCH /alert-rules/{alert_rule_id}``
+
+        Not replayed by the API, so it is sent once and not retried after an error.
+
+        Fields left out keep their value and ``parameters`` is merged onto the rule's, but ``channels``
+        replaces the rule's channels as a whole: a boolean left out becomes false, and no
+        ``email_recipients`` means the owners and admins. To change one channel, read the rule with
+        ``alerts.rules.get`` and send its full ``channels`` with the change.
+
+        Args:
+          alert_rule_id: The rule's id, e.g. `alr_...`.
+        """
+        return cast(
+            "AlertRule",
+            await self._client.request(
+                "PATCH",
+                f"/alert-rules/{path_param(alert_rule_id)}",
+                query=merge_params({}, extra_query),
+                body=merge_params(
+                    {
+                        "enabled": enabled,
+                        "parameters": parameters,
+                        "channels": channels,
+                        "cooldown_minutes": cooldown_minutes,
+                    },
+                    extra_body,
+                ),
+                idempotency_key=idempotency_key,
+                no_replay=True,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    async def delete(
+        self,
+        alert_rule_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> None:
+        """Delete an alert rule.
+
+        ``DELETE /alert-rules/{alert_rule_id}``
+
+        Not replayed by the API, so it is sent once and not retried after an error.
+
+        Args:
+          alert_rule_id: The rule's id, e.g. `alr_...`.
+        """
+        await self._client.request(
+            "DELETE",
+            f"/alert-rules/{path_param(alert_rule_id)}",
+            query=merge_params({}, extra_query),
+            idempotency_key=idempotency_key,
+            no_replay=True,
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+        return None
+
+    async def test(
+        self,
+        alert_rule_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Alert:
+        """Send a test alert.
+
+        ``POST /alert-rules/{alert_rule_id}/test``
+
+        Not replayed by the API, so it is sent once and not retried after an error.
+
+        At most one test a minute per rule: a sooner one raises ``RateLimitError`` with
+        ``code == "ALERT_TEST_TOO_SOON"`` at once (``retry_after`` says how long to wait).
+
+        Args:
+          alert_rule_id: The rule's id, e.g. `alr_...`.
+        """
+        return cast(
+            "Alert",
+            await self._client.request(
+                "POST",
+                f"/alert-rules/{path_param(alert_rule_id)}/test",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                no_replay=True,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
+class AsyncAlertsResource(AsyncResource):
+    """Monitoring and alerts (Pantech Pro): the alerts your rules fired and the tests you sent, and acknowledging them."""
+
+    rules: AsyncAlertsRulesResource
+
+    def __init__(self, client: AsyncAPIClient) -> None:
+        super().__init__(client)
+        self.rules = AsyncAlertsRulesResource(client)
+
+    async def list(
+        self,
+        *,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        cursor: Union[str, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AlertList:
+        """List alerts.
+
+        ``GET /alerts``
+        """
+        return cast(
+            "AlertList",
+            await self._client.request(
+                "GET",
+                "/alerts",
+                query=merge_params({"limit": limit, "cursor": cursor}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_all(
+        self,
+        *,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AsyncIterator[Alert]:
+        """List alerts, following ``next_cursor`` through every page.
+
+        ``GET /alerts``
+        """
+        return self._client._paginate(
+            "/alerts", query=merge_params({"limit": limit}, extra_query), extra_headers=extra_headers, timeout=timeout
+        )
+
+    async def acknowledge(
+        self,
+        alert_id: str,
+        *,
+        idempotency_key: Optional[str] = None,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> Alert:
+        """Acknowledge an alert.
+
+        ``POST /alerts/{alert_id}/acknowledge``
+
+        Not replayed by the API, so it is sent once and not retried after an error.
+
+        Args:
+          alert_id: The alert's id, e.g. `alt_...`.
+        """
+        return cast(
+            "Alert",
+            await self._client.request(
+                "POST",
+                f"/alerts/{path_param(alert_id)}/acknowledge",
+                query=merge_params({}, extra_query),
+                idempotency_key=idempotency_key,
+                no_replay=True,
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+
+class AsyncAuditLogResource(AsyncResource):
+    """The organization's audit log (Pantech Pro): sign-ins, account security changes and every change made through the console and the API, as JSON pages or CSV."""
+
+    async def list(
+        self,
+        *,
+        member_id: Union[str, NotGiven] = NOT_GIVEN,
+        api_key_id: Union[str, NotGiven] = NOT_GIVEN,
+        action: Union[str, NotGiven] = NOT_GIVEN,
+        resource_type: Union[str, NotGiven] = NOT_GIVEN,
+        resource_id: Union[str, NotGiven] = NOT_GIVEN,
+        outcome: Union[Literal["allowed", "refused"], NotGiven] = NOT_GIVEN,
+        kind: Union[Literal["action", "sign_in", "account_security"], NotGiven] = NOT_GIVEN,
+        from_: Union[str, NotGiven] = NOT_GIVEN,
+        to: Union[str, NotGiven] = NOT_GIVEN,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        cursor: Union[str, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AuditLogList:
+        """Read the audit log.
+
+        ``GET /audit-log``
+
+        ``from_`` is inclusive and ``to`` exclusive (RFC 3339). Only the time the organization had Pantech
+        Pro is shown, for up to 13 months. ``list_all`` follows ``next_cursor`` until it is null.
+
+        Args:
+          member_id: One member's actions, sign-ins and account security changes.
+          api_key_id: One API key's actions.
+          action: An action name, or a prefix of one: `instances.`, `sign_in.`,
+              `account_security.`.
+          resource_type: A resource type such as `ssh_key`, or an id prefix such as `sshk`.
+          resource_id: One resource's actions.
+          outcome: `allowed`: what the platform let happen (it may still have failed);
+              `refused`: what it refused.
+          kind: One kind of row.
+          from_: Inclusive, RFC 3339.
+          to: Exclusive, RFC 3339.
+          limit: Rows per page.
+          cursor: The previous page's `next_cursor`, with the same filters.
+        """
+        return cast(
+            "AuditLogList",
+            await self._client.request(
+                "GET",
+                "/audit-log",
+                query=merge_params(
+                    {
+                        "member_id": member_id,
+                        "api_key_id": api_key_id,
+                        "action": action,
+                        "resource_type": resource_type,
+                        "resource_id": resource_id,
+                        "outcome": outcome,
+                        "kind": kind,
+                        "from": from_,
+                        "to": to,
+                        "limit": limit,
+                        "cursor": cursor,
+                    },
+                    extra_query,
+                ),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
+    def list_all(
+        self,
+        *,
+        member_id: Union[str, NotGiven] = NOT_GIVEN,
+        api_key_id: Union[str, NotGiven] = NOT_GIVEN,
+        action: Union[str, NotGiven] = NOT_GIVEN,
+        resource_type: Union[str, NotGiven] = NOT_GIVEN,
+        resource_id: Union[str, NotGiven] = NOT_GIVEN,
+        outcome: Union[Literal["allowed", "refused"], NotGiven] = NOT_GIVEN,
+        kind: Union[Literal["action", "sign_in", "account_security"], NotGiven] = NOT_GIVEN,
+        from_: Union[str, NotGiven] = NOT_GIVEN,
+        to: Union[str, NotGiven] = NOT_GIVEN,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AsyncIterator[AuditLogEntry]:
+        """Read the audit log, following ``next_cursor`` through every page.
+
+        ``GET /audit-log``
+
+        Args:
+          member_id: One member's actions, sign-ins and account security changes.
+          api_key_id: One API key's actions.
+          action: An action name, or a prefix of one: `instances.`, `sign_in.`,
+              `account_security.`.
+          resource_type: A resource type such as `ssh_key`, or an id prefix such as `sshk`.
+          resource_id: One resource's actions.
+          outcome: `allowed`: what the platform let happen (it may still have failed);
+              `refused`: what it refused.
+          kind: One kind of row.
+          from_: Inclusive, RFC 3339.
+          to: Exclusive, RFC 3339.
+          limit: Rows per page.
+        """
+        return self._client._paginate(
+            "/audit-log",
+            query=merge_params(
+                {
+                    "member_id": member_id,
+                    "api_key_id": api_key_id,
+                    "action": action,
+                    "resource_type": resource_type,
+                    "resource_id": resource_id,
+                    "outcome": outcome,
+                    "kind": kind,
+                    "from": from_,
+                    "to": to,
+                    "limit": limit,
+                },
+                extra_query,
+            ),
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+
+    async def export(
+        self,
+        *,
+        member_id: Union[str, NotGiven] = NOT_GIVEN,
+        api_key_id: Union[str, NotGiven] = NOT_GIVEN,
+        action: Union[str, NotGiven] = NOT_GIVEN,
+        resource_type: Union[str, NotGiven] = NOT_GIVEN,
+        resource_id: Union[str, NotGiven] = NOT_GIVEN,
+        outcome: Union[Literal["allowed", "refused"], NotGiven] = NOT_GIVEN,
+        kind: Union[Literal["action", "sign_in", "account_security"], NotGiven] = NOT_GIVEN,
+        from_: Union[str, NotGiven] = NOT_GIVEN,
+        to: Union[str, NotGiven] = NOT_GIVEN,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        cursor: Union[str, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> CSVPage:
+        """Export the audit log as CSV.
+
+        ``GET /audit-log/export``
+
+        Returns ``{"csv": ..., "next_cursor": ...}``: the CSV text as sent (up to ``limit`` rows, 5,000
+        at most) and the ``Pantech-Next-Cursor`` header, empty on the last page. Pass ``next_cursor`` back
+        as ``cursor`` with the same filters for the next rows.
+
+        Args:
+          member_id: One member's actions, sign-ins and account security changes.
+          api_key_id: One API key's actions.
+          action: An action name, or a prefix of one: `instances.`, `sign_in.`,
+              `account_security.`.
+          resource_type: A resource type such as `ssh_key`, or an id prefix such as `sshk`.
+          resource_id: One resource's actions.
+          outcome: `allowed`: what the platform let happen (it may still have failed);
+              `refused`: what it refused.
+          kind: One kind of row.
+          from_: Inclusive, RFC 3339.
+          to: Exclusive, RFC 3339.
+          limit: Rows in this CSV.
+          cursor: The previous request's `Pantech-Next-Cursor`, with the same filters.
+        """
+        return cast(
+            "CSVPage",
+            await self._client.request(
+                "GET",
+                "/audit-log/export",
+                query=merge_params(
+                    {
+                        "member_id": member_id,
+                        "api_key_id": api_key_id,
+                        "action": action,
+                        "resource_type": resource_type,
+                        "resource_id": resource_id,
+                        "outcome": outcome,
+                        "kind": kind,
+                        "from": from_,
+                        "to": to,
+                        "limit": limit,
+                        "cursor": cursor,
+                    },
+                    extra_query,
+                ),
+                extra_headers=extra_headers,
+                timeout=timeout,
+                parse_as="csv-page",
             ),
         )
 
@@ -16969,6 +17600,8 @@ class AsyncResources:
     kubernetes: AsyncKubernetesResource
     ssh_keys: AsyncSshKeysResource
     webhooks: AsyncWebhooksResource
+    alerts: AsyncAlertsResource
+    audit_log: AsyncAuditLogResource
     migrate: AsyncMigrateResource
     certificates: AsyncCertificatesResource
     iam: AsyncIamResource
@@ -16999,6 +17632,8 @@ class AsyncResources:
         self.kubernetes = AsyncKubernetesResource(client)
         self.ssh_keys = AsyncSshKeysResource(client)
         self.webhooks = AsyncWebhooksResource(client)
+        self.alerts = AsyncAlertsResource(client)
+        self.audit_log = AsyncAuditLogResource(client)
         self.migrate = AsyncMigrateResource(client)
         self.certificates = AsyncCertificatesResource(client)
         self.iam = AsyncIamResource(client)

@@ -65,6 +65,15 @@ __all__ = [
     "DATABASE_ENGINE_ERROR_CODES",
     "PricingErrorCode",
     "PRICING_ERROR_CODES",
+    "AlertErrorCode",
+    "ALERT_ERROR_CODES",
+    "AuditLogErrorCode",
+    "AUDIT_LOG_ERROR_CODES",
+    "KubernetesCostErrorCode",
+    "KUBERNETES_COST_ERROR_CODES",
+    "PRO_REQUIRED",
+    "PRO_RENEWAL_REQUIRED",
+    "PRO_BILLING_URL",
 ]
 
 # The problem ``code``s Pantech DNS answers with, besides the platform's usual
@@ -363,6 +372,72 @@ PricingErrorCode = Literal[
     "INVALID_QUANTITY",
 ]
 
+# Monitoring and alerts and the audit log are part of Pantech Pro: without it
+# they answer ``402 PRO_REQUIRED`` (a ``PaymentRequiredError``), after the
+# permission check. After Pro lapses, reads keep working for the time Pro
+# covered and changes answer PRO_REQUIRED. Pantech Pro is bought on the
+# console's Billing page.
+PRO_REQUIRED = "PRO_REQUIRED"
+# Pantech Pro's renewal is unpaid and in its grace days: the alert and audit
+# log routes wait for the renewal (coverage, streaming and alerting go on).
+# The error carries ``grace_until``, ``amount_needed_minor``, ``total_minor``
+# (with VAT), ``credit_balance_minor`` and ``currency``.
+PRO_RENEWAL_REQUIRED = "PRO_RENEWAL_REQUIRED"
+PRO_BILLING_URL = "https://console.pantechdynamics.com/billing"
+
+# The problem ``code``s of alert rules and alerts. ``ALERT_RULE_EXISTS`` (409):
+# one rule per type, and a retried create that succeeded answers it too.
+# ``ALERT_TEST_TOO_SOON`` (429, ``Retry-After: 60``): one test a minute per
+# rule; the SDK raises it at once instead of waiting. A ``422
+# VALIDATION_FAILED`` names the field, with one of the field codes from
+# ``UNKNOWN_ALERT_TYPE`` to ``NOT_A_MEMBER`` as the entry's ``code``.
+AlertErrorCode = Literal[
+    "PRO_REQUIRED",
+    "PRO_RENEWAL_REQUIRED",
+    "ALERTS_UNAVAILABLE",
+    "ALERT_RULE_EXISTS",
+    "ALERT_RULE_NOT_FOUND",
+    "ALERT_NOT_FOUND",
+    "ALERT_TEST_TOO_SOON",
+    "CONFLICT",
+    "VALIDATION_FAILED",
+    "UNKNOWN_ALERT_TYPE",
+    "UNKNOWN_PARAMETER",
+    "OUT_OF_RANGE",
+    "NOTHING_TO_WATCH",
+    "NO_CHANNEL",
+    "TOO_MANY_RECIPIENTS",
+    "INVALID_RECIPIENT",
+    "NOT_A_MEMBER",
+]
+
+# The problem ``code``s of the audit log. ``INVALID_QUERY`` names a bad filter
+# or cursor, ``INVALID_FILTER`` a bad time (400); ``FILTER_BY_MEMBER`` (422):
+# the organization has more than 1,000 members, so filter by ``member_id`` or
+# ``kind="action"``. A key whose own policy does not name ``audit_logs:Read``
+# gets 403 ``ACCESS_DENIED``.
+AuditLogErrorCode = Literal[
+    "PRO_REQUIRED",
+    "PRO_RENEWAL_REQUIRED",
+    "AUDIT_LOG_UNAVAILABLE",
+    "INVALID_QUERY",
+    "INVALID_FILTER",
+    "FILTER_BY_MEMBER",
+]
+
+# The problem ``code``s of Kubernetes cost insights. ``INVALID_COST_WINDOW``:
+# ``from`` or ``to`` is not a day, ``from`` is not before ``to``, or they are
+# more than 92 days apart; ``KUBERNETES_COST_WINDOW_TOO_LARGE`` (422): ask for
+# a shorter window; ``KUBERNETES_COSTS_UNAVAILABLE`` (503): try again in a
+# minute.
+KubernetesCostErrorCode = Literal[
+    "INVALID_COST_WINDOW",
+    "INVALID_COST_GROUP_BY",
+    "KUBERNETES_CLUSTER_NOT_FOUND",
+    "KUBERNETES_COST_WINDOW_TOO_LARGE",
+    "KUBERNETES_COSTS_UNAVAILABLE",
+]
+
 DNS_ERROR_CODES: FrozenSet[str] = frozenset(get_args(DNSErrorCode))
 DOMAIN_ERROR_CODES: FrozenSet[str] = frozenset(get_args(DomainErrorCode))
 REGISTRY_ERROR_CODES: FrozenSet[str] = frozenset(get_args(RegistryErrorCode))
@@ -377,6 +452,9 @@ TUNNEL_ERROR_CODES: FrozenSet[str] = frozenset(get_args(TunnelErrorCode))
 LOAD_BALANCER_ERROR_CODES: FrozenSet[str] = frozenset(get_args(LoadBalancerErrorCode))
 DATABASE_ENGINE_ERROR_CODES: FrozenSet[str] = frozenset(get_args(DatabaseEngineErrorCode))
 PRICING_ERROR_CODES: FrozenSet[str] = frozenset(get_args(PricingErrorCode))
+ALERT_ERROR_CODES: FrozenSet[str] = frozenset(get_args(AlertErrorCode))
+AUDIT_LOG_ERROR_CODES: FrozenSet[str] = frozenset(get_args(AuditLogErrorCode))
+KUBERNETES_COST_ERROR_CODES: FrozenSet[str] = frozenset(get_args(KubernetesCostErrorCode))
 
 
 class FieldError(TypedDict):
@@ -438,6 +516,34 @@ class APIError(PantechError):
         """The HTTP status, under the name httpx uses."""
         return self.status
 
+    # The problem's renewal fields, present on ``402 PRO_RENEWAL_REQUIRED``
+    # (None otherwise). Amounts are whole minor units of ``currency``.
+
+    @property
+    def grace_until(self) -> Optional[str]:
+        """When Pantech Pro lapses unless renewed (RFC 3339), on ``PRO_RENEWAL_REQUIRED``."""
+        return _problem_str(self.body, "grace_until")
+
+    @property
+    def amount_needed_minor(self) -> Optional[int]:
+        """How much more credit the renewal needs, in minor units of ``currency``."""
+        return _problem_int(self.body, "amount_needed_minor")
+
+    @property
+    def total_minor(self) -> Optional[int]:
+        """The renewal's total with VAT, in minor units of ``currency``."""
+        return _problem_int(self.body, "total_minor")
+
+    @property
+    def credit_balance_minor(self) -> Optional[int]:
+        """The organization's credit, in minor units of ``currency``."""
+        return _problem_int(self.body, "credit_balance_minor")
+
+    @property
+    def currency(self) -> Optional[str]:
+        """``NGN`` or ``USD``: the currency of the renewal amounts."""
+        return _problem_str(self.body, "currency")
+
     def _message(self) -> str:
         text = self.detail if self.detail and not self._detail_repeats_fields() else self.title
         msg = f"{self.status}"
@@ -475,7 +581,14 @@ class AuthenticationError(APIError):
 
 
 class PaymentRequiredError(APIError):
-    """402: not enough credit for this order.
+    """402: not enough credit for this order, or a Pantech Pro feature without Pantech Pro.
+
+    ``code`` is ``PRO_REQUIRED`` when the organization is not on Pantech Pro
+    (monitoring and alerts, the audit log); it is bought on the console's
+    Billing page (``PRO_BILLING_URL``). ``PRO_RENEWAL_REQUIRED``: Pro's renewal
+    is unpaid and in its grace days; renew before ``grace_until``, and
+    ``amount_needed_minor``, ``total_minor`` (with VAT), ``credit_balance_minor``
+    and ``currency`` say what it takes.
 
     ``domains.wait_for_order`` also raises it for an order ``awaiting_payment``
     (in US dollars the saved card is charged the difference; in naira the user
@@ -696,6 +809,16 @@ _STATUS_ERRORS: Dict[int, type] = {
     422: ValidationError,
     429: RateLimitError,
 }
+
+
+def _problem_str(body: Any, name: str) -> Optional[str]:
+    value = body.get(name) if isinstance(body, dict) else None
+    return value if isinstance(value, str) and value else None
+
+
+def _problem_int(body: Any, name: str) -> Optional[int]:
+    value = body.get(name) if isinstance(body, dict) else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def parse_retry_after(value: Optional[str]) -> Optional[float]:

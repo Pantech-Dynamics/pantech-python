@@ -18,6 +18,8 @@ The rules, from the API's conventions:
   504, with jittered exponential backoff, or the server's ``Retry-After``.
 * Writes the API does not replay (``_operations.NO_REPLAY``) are sent once;
   only a 429 is retried, because the API refuses it before doing anything.
+* A 429 whose ``code`` is in ``NOT_RETRIED_429`` (``ALERT_TEST_TOO_SOON``) is
+  raised at once: it is a limit on the action, not on the request rate.
 """
 
 from __future__ import annotations
@@ -76,9 +78,14 @@ MAX_RETRY_DELAY = 8.0
 MAX_RETRY_AFTER = 60.0
 
 RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
+# 429 codes raised at once instead of retried after their Retry-After: the
+# limit is on the action (one alert test a minute per rule), so waiting it out
+# would hold the call for a minute and then act when the caller may no longer
+# want it.
+NOT_RETRIED_429 = frozenset({"ALERT_TEST_TOO_SOON"})
 WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
-ParseAs = str  # "json" (default), "bytes", "octet-stream", "text", "yaml"
+ParseAs = str  # "json" (default), "bytes", "octet-stream", "text", "yaml", "csv-page"
 
 # What each way of reading a response asks the API for.
 _ACCEPT = {
@@ -86,6 +93,7 @@ _ACCEPT = {
     "octet-stream": "application/octet-stream",
     "text": "text/dns, text/plain;q=0.9",
     "yaml": "application/yaml",
+    "csv-page": "text/csv",
 }
 
 
@@ -220,6 +228,17 @@ class BaseClient:
                 return False
         return status == 429 or not no_replay
 
+    @staticmethod
+    def _not_retried_429(response: httpx.Response) -> bool:
+        """Whether a 429 answer, its body read, carries a code in ``NOT_RETRIED_429``."""
+        if response.status_code != 429:
+            return False
+        try:
+            doc = response.json()
+        except ValueError:
+            return False
+        return isinstance(doc, dict) and doc.get("code") in NOT_RETRIED_429
+
     def _should_retry_error(self, no_replay: bool, retries_taken: int, max_retries: int) -> bool:
         return retries_taken < max_retries and not no_replay
 
@@ -241,6 +260,8 @@ class BaseClient:
             return response.content
         if parse_as in ("text", "yaml"):
             return response.text
+        if parse_as == "csv-page":
+            return {"csv": response.text, "next_cursor": response.headers.get("pantech-next-cursor", "")}
         if response.status_code == 204 or not response.content:
             return None
         return response.json()
@@ -471,7 +492,20 @@ class SyncAPIClient(BaseClient):
                     return response
                 return _read_capped(response, self.max_response_bytes)
             if self._should_retry_status(response.status_code, no_replay, retries_taken, limit, response):
-                response.close()
+                if response.status_code == 429:
+                    # Read (and close) the small problem body to see its code;
+                    # a body lost on the way is retried as before.
+                    try:
+                        response = _read_capped(
+                            response, min(_MAX_ERROR_BODY_BYTES, self.max_response_bytes), error=True
+                        )
+                    except APIConnectionError:
+                        pass
+                    else:
+                        if self._not_retried_429(response):
+                            raise make_api_error(response)
+                else:
+                    response.close()
                 self._sleep(self._retry_delay(retries_taken, response))
                 retries_taken += 1
                 continue
@@ -653,7 +687,20 @@ class AsyncAPIClient(BaseClient):
                     return response
                 return await _aread_capped(response, self.max_response_bytes)
             if self._should_retry_status(response.status_code, no_replay, retries_taken, limit, response):
-                await response.aclose()
+                if response.status_code == 429:
+                    # Read (and close) the small problem body to see its code;
+                    # a body lost on the way is retried as before.
+                    try:
+                        response = await _aread_capped(
+                            response, min(_MAX_ERROR_BODY_BYTES, self.max_response_bytes), error=True
+                        )
+                    except APIConnectionError:
+                        pass
+                    else:
+                        if self._not_retried_429(response):
+                            raise make_api_error(response)
+                else:
+                    await response.aclose()
                 await self._sleep(self._retry_delay(retries_taken, response))
                 retries_taken += 1
                 continue
