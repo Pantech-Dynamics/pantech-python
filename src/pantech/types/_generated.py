@@ -5128,15 +5128,17 @@ class Problem(_ProblemRequired, total=False):
     retry_after: str
     # Present on `PRO_RENEWAL_REQUIRED`: when Pantech Pro lapses unless renewed.
     grace_until: Optional[str]
-    # Present on `PRO_RENEWAL_REQUIRED`: how much more credit the month needs, in minor units of
-    # `currency`.
-    amount_needed_minor: int
-    # Present on `PRO_RENEWAL_REQUIRED`: the month's total with VAT, in minor units.
-    total_minor: int
-    # Present on `PRO_RENEWAL_REQUIRED`: the organization's credit, in minor units.
-    credit_balance_minor: int
-    # Present on `PRO_RENEWAL_REQUIRED`: `NGN` or `USD`.
-    currency: str
+    # Present on `PRO_RENEWAL_REQUIRED` (null when the caller may not read Pro): how much more
+    # credit the month needs, in minor units of `currency`.
+    amount_needed_minor: Optional[int]
+    # Present on `PRO_RENEWAL_REQUIRED` (null when the caller may not read Pro): the month's
+    # total with VAT, in minor units.
+    total_minor: Optional[int]
+    # Present on `PRO_RENEWAL_REQUIRED` (null when the caller may not read Pro): the
+    # organization's credit, in minor units.
+    credit_balance_minor: Optional[int]
+    # Present on `PRO_RENEWAL_REQUIRED`: `NGN` or `USD` (null when the caller may not read Pro).
+    currency: Optional[str]
     # Present on `VALIDATION_FAILED`: one entry per invalid field.
     errors: List[ProblemErrorsItem]
 
