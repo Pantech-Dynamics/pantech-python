@@ -3,20 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import (
-    TYPE_CHECKING,
-    Any,
-    AsyncIterator,
-    Dict,
-    FrozenSet,
-    Iterator,
-    List,
-    Literal,
-    Mapping,
-    Optional,
-    Union,
-    cast,
-)
+from typing import TYPE_CHECKING, Any, Dict, FrozenSet, Mapping, Optional, cast
 from urllib.parse import quote
 
 from ._exceptions import (
@@ -29,12 +16,11 @@ from ._exceptions import (
     PaymentRequiredError,
     WaitTimeoutError,
 )
-from ._types import NOT_GIVEN, Headers, NotGiven, Query, Timeout
+from ._types import NotGiven
 
 if TYPE_CHECKING:
     from ._base_client import AsyncAPIClient, SyncAPIClient
     from .types import (
-        AuditLogEntry,
         Certificate,
         CloudConnection,
         CloudScan,
@@ -74,8 +60,6 @@ __all__ = [
     "AsyncMigrationProposalWaiter",
     "FocusExportHelpers",
     "AsyncFocusExportHelpers",
-    "AuditLogHelpers",
-    "AsyncAuditLogHelpers",
 ]
 
 OPERATION_DONE = frozenset({"succeeded", "failed"})
@@ -854,121 +838,3 @@ class AsyncFocusExportHelpers(AsyncResource):
                 parse_as="text",
             ),
         )
-
-
-_AUDIT_LOG_PATH = "/audit-log"
-
-
-def _audit_log_query(
-    member_id: Union[str, NotGiven],
-    api_key_id: Union[str, NotGiven],
-    action: Union[str, NotGiven],
-    resource_type: Union[str, NotGiven],
-    resource_id: Union[str, NotGiven],
-    outcome: Union[str, NotGiven],
-    kind: Union[str, NotGiven],
-    from_: Union[str, NotGiven],
-    to: Union[str, NotGiven],
-    limit: Union[int, NotGiven],
-) -> Dict[str, Any]:
-    values = {
-        "member_id": member_id,
-        "api_key_id": api_key_id,
-        "action": action,
-        "resource_type": resource_type,
-        "resource_id": resource_id,
-        "outcome": outcome,
-        "kind": kind,
-        "from": from_,
-        "to": to,
-        "limit": limit,
-    }
-    return {k: v for k, v in values.items() if not isinstance(v, NotGiven)}
-
-
-def _audit_log_next(page: Any, seen: List[str]) -> str:
-    """The next page's cursor, or "" when there is none (empty, or one already followed)."""
-    cursor = page.get("next_cursor") if isinstance(page, dict) else None
-    if not isinstance(cursor, str) or not cursor or cursor in seen:
-        return ""
-    seen.append(cursor)
-    return cursor
-
-
-class AuditLogHelpers(SyncResource):
-    def list_all(
-        self,
-        *,
-        member_id: Union[str, NotGiven] = NOT_GIVEN,
-        api_key_id: Union[str, NotGiven] = NOT_GIVEN,
-        action: Union[str, NotGiven] = NOT_GIVEN,
-        resource_type: Union[str, NotGiven] = NOT_GIVEN,
-        resource_id: Union[str, NotGiven] = NOT_GIVEN,
-        outcome: Union[Literal["allowed", "refused"], NotGiven] = NOT_GIVEN,
-        kind: Union[Literal["action", "sign_in"], NotGiven] = NOT_GIVEN,
-        from_: Union[str, NotGiven] = NOT_GIVEN,
-        to: Union[str, NotGiven] = NOT_GIVEN,
-        limit: Union[int, NotGiven] = NOT_GIVEN,
-        extra_headers: Optional[Headers] = None,
-        extra_query: Optional[Query] = None,
-        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
-    ) -> Iterator[AuditLogEntry]:
-        """Reads the audit log, following ``next_cursor`` through every page, newest first.
-
-        ``GET /audit-log``. Takes the filters of ``list`` (*limit* is the page
-        size, 1 to 100); the pages' ``next_cursor`` is empty on the last one.
-        """
-        filters = _audit_log_query(
-            member_id, api_key_id, action, resource_type, resource_id, outcome, kind, from_, to, limit
-        )
-        query = merge_params(filters, extra_query)
-        seen: List[str] = []
-        while True:
-            page = self._client.request(
-                "GET", _AUDIT_LOG_PATH, query=query, extra_headers=extra_headers, timeout=timeout
-            )
-            yield from (page.get("items") or []) if isinstance(page, dict) else []
-            cursor = _audit_log_next(page, seen)
-            if not cursor:
-                return
-            query = {**query, "cursor": cursor}
-
-
-class AsyncAuditLogHelpers(AsyncResource):
-    async def list_all(
-        self,
-        *,
-        member_id: Union[str, NotGiven] = NOT_GIVEN,
-        api_key_id: Union[str, NotGiven] = NOT_GIVEN,
-        action: Union[str, NotGiven] = NOT_GIVEN,
-        resource_type: Union[str, NotGiven] = NOT_GIVEN,
-        resource_id: Union[str, NotGiven] = NOT_GIVEN,
-        outcome: Union[Literal["allowed", "refused"], NotGiven] = NOT_GIVEN,
-        kind: Union[Literal["action", "sign_in"], NotGiven] = NOT_GIVEN,
-        from_: Union[str, NotGiven] = NOT_GIVEN,
-        to: Union[str, NotGiven] = NOT_GIVEN,
-        limit: Union[int, NotGiven] = NOT_GIVEN,
-        extra_headers: Optional[Headers] = None,
-        extra_query: Optional[Query] = None,
-        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
-    ) -> AsyncIterator[AuditLogEntry]:
-        """Reads the audit log, following ``next_cursor`` through every page, newest first.
-
-        ``GET /audit-log``. Takes the filters of ``list`` (*limit* is the page
-        size, 1 to 100); the pages' ``next_cursor`` is empty on the last one.
-        """
-        filters = _audit_log_query(
-            member_id, api_key_id, action, resource_type, resource_id, outcome, kind, from_, to, limit
-        )
-        query = merge_params(filters, extra_query)
-        seen: List[str] = []
-        while True:
-            page = await self._client.request(
-                "GET", _AUDIT_LOG_PATH, query=query, extra_headers=extra_headers, timeout=timeout
-            )
-            for item in (page.get("items") or []) if isinstance(page, dict) else []:
-                yield item
-            cursor = _audit_log_next(page, seen)
-            if not cursor:
-                return
-            query = {**query, "cursor": cursor}

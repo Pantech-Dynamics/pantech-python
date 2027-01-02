@@ -245,8 +245,15 @@ Alert rules and alerts are part of Pantech Pro: without it every call raises `Pa
 with `code == "PRO_REQUIRED"` (`pantech.PRO_REQUIRED`); Pantech Pro is on the console's Billing page
 (`pantech.PRO_BILLING_URL`). There is one rule per type (`vm_burst`, `delete_burst`, `spend_spike`,
 `sign_in_new_country`, `failed_sign_ins`, `api_key_new_location`, `team_change`, `risky_network`,
-`high_egress`). The API reference for `GET /alert-rules` lists each type's parameters and defaults;
-a rule's `parameters` holds every one, defaults filled in.
+`high_egress`). `alerts.rules.list()` answers the rules and `alert_types`, the catalogue of types with
+each parameter's default and range; a rule's `parameters` holds every one, defaults filled in.
+
+While Pro's renewal is unpaid and in its grace days, the calls raise `PaymentRequiredError` with
+`code == "PRO_RENEWAL_REQUIRED"` (`pantech.PRO_RENEWAL_REQUIRED`); rules keep watching and alerting
+meanwhile. The error says when Pro lapses unless renewed (`err.grace_until`) and what it takes:
+`err.amount_needed_minor`, `err.total_minor` (with VAT) and `err.credit_balance_minor`, in minor units
+of `err.currency`. After Pro lapses, reading keeps working for the time Pro covered, and changes
+raise `PRO_REQUIRED`.
 
 ```python
 try:
@@ -259,9 +266,12 @@ try:
 except pantech.PaymentRequiredError as err:
     if err.code == pantech.PRO_REQUIRED:
         print("Monitoring and alerts need Pantech Pro:", pantech.PRO_BILLING_URL)
+    elif err.code == pantech.PRO_RENEWAL_REQUIRED:
+        print(f"Renew Pantech Pro by {err.grace_until}: {err.total_minor} {err.currency} incl. VAT")
     raise
 
 # parameters are merged, but channels are replaced as a whole: send every channel.
+rule = client.alerts.rules.get(rule["id"])
 channels = {**rule["channels"], "webhook": False}
 client.alerts.rules.update(rule["id"], parameters={"multiplier_percent": 300}, channels=channels)
 
@@ -272,21 +282,28 @@ for alert in client.alerts.list_all():
         client.alerts.acknowledge(alert["id"])
 ```
 
-A second rule of a type raises `ConflictError` (`ALERT_RULE_EXISTS`), also when a retried create had
-succeeded. A test sooner than a minute after the last raises `RateLimitError` with
+A second rule of a type raises `ConflictError` (`ALERT_RULE_EXISTS`); a retried create (same
+`Idempotency-Key`) returns the rule it created. Changing, deleting and testing a rule and
+acknowledging an alert are not replayed by the API, so the SDK sends them once. A test sooner than a minute after the last raises `RateLimitError` with
 `code == "ALERT_TEST_TOO_SOON"` at once; `err.retry_after` says how long to wait. Database alert
 rules stay on each database (`client.databases.list_alerts(...)`).
 
 ### Audit log
 
-The audit log is part of Pantech Pro too (`402 PRO_REQUIRED` without it): members' sign-ins and every
-change made through the console and the API, newest first, for 13 months. The key's member needs
+The audit log is part of Pantech Pro too (`402 PRO_REQUIRED` without it, `PRO_RENEWAL_REQUIRED` while
+a renewal is unpaid): members' sign-ins, their own account security changes (password, two-factor,
+passkeys, recovery codes, email, sessions signed out) and every change made through the console and
+the API, newest first. It holds up to 13 months, and only the time the organization had Pro. The key's member needs
 `audit_logs:Read`, and the key's own access policy must name `audit_logs:Read` exactly: no wildcard
 grants it, and a key with no policy cannot read the audit log.
 
 ```python
 for entry in client.audit_log.list_all(kind="sign_in", outcome="refused", from_="2026-12-01T00:00:00Z"):
     print(entry["occurred_at"], entry["summary"], entry["ip"])
+
+for entry in client.audit_log.list_all(kind="account_security", member_id="usr_..."):
+    change = entry["account_security"] or {}
+    print(entry["action"], change.get("factor_type"), "signed out" if change.get("sessions_revoked") else "")
 
 # CSV, up to 5,000 rows a request; next_cursor is empty on the last page.
 cursor = ""
@@ -299,9 +316,10 @@ with open("audit-log.csv", "w", encoding="utf-8", newline="") as f:
             break
 ```
 
-`audit_log.list` returns one page (`items` and `next_cursor`, which is an empty string on the last
-page). Filters combine: `member_id`, `api_key_id`, `action` (exact or a prefix), `resource_type`,
-`resource_id`, `outcome`, `kind`, `from_` and `to` (RFC 3339 times). Cells a spreadsheet would read as
+`audit_log.list` returns one page (`data` and `next_cursor`, which is `None` on the last page);
+`list_all` follows it. Filters combine: `member_id`, `api_key_id`, `action` (exact or a prefix),
+`resource_type`, `resource_id`, `outcome`, `kind` (`action`, `sign_in` or `account_security`), `from_`
+(inclusive) and `to` (exclusive), as RFC 3339 times. `detail` is an object or `None`. Cells a spreadsheet would read as
 a formula are prefixed with `'` in the CSV.
 
 ### Goals
@@ -927,7 +945,8 @@ instance's dynamic IP now (`client.instances.dynamic_ip.rotate(...)`), revoking 
 calling key (`client.me.revoke()`), creating an object storage access key or a tunnel credential,
 revealing a one-click app's password, emptying a bucket,
 starting or completing a multipart upload, the webhook test, delete, secret rotation and
-redelivery calls, and sending a test alert (`client.alerts.rules.test(...)`).
+redelivery calls, and changing, deleting or testing an alert rule and acknowledging an alert
+(`client.alerts.rules.update`, `delete` and `test`, `client.alerts.acknowledge`).
 
 A `429` is retried after its `Retry-After`, except `ALERT_TEST_TOO_SOON` (one alert test a minute
 per rule), which is raised at once as `RateLimitError`.
@@ -948,7 +967,7 @@ except pantech.APIError as err:
 
 `APIError` carries `status`, `code` (stable: branch on it), `title`, `detail` (safe to show),
 `request_id` (quote it to support) and `errors`. Subclasses: `BadRequestError` (400),
-`AuthenticationError` (401), `PaymentRequiredError` (402: not enough credit, or `PRO_REQUIRED`), `PermissionDeniedError` (403),
+`AuthenticationError` (401), `PaymentRequiredError` (402: not enough credit, `PRO_REQUIRED` or `PRO_RENEWAL_REQUIRED`), `PermissionDeniedError` (403),
 `NotFoundError` (404), `ConflictError` (409), `GoneError` (410), `PreconditionFailedError` (412), `ValidationError`
 (422), `RateLimitError` (429), `InternalServerError` (5xx). No answer at all is
 `APIConnectionError` (or `APITimeoutError`). Waiting raises `OperationFailedError`,

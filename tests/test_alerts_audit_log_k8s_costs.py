@@ -67,8 +67,34 @@ ENTRY = {
     },
     "ip": None,
     "location": None,
+    "account_security": None,
     "detail": None,
     "occurred_at": "2027-01-02T10:00:00Z",
+}
+
+SECURITY_ENTRY = {
+    **ENTRY,
+    "id": "ev_3",
+    "kind": "account_security",
+    "action": "account_security.mfa_removed",
+    "summary": "Removed an authenticator app",
+    "actor": {**ENTRY["actor"], "kind": "member", "api_key_id": None, "api_key_name": None},
+    "account_security": {
+        "factor_type": "totp",
+        "mfa_enabled": False,
+        "sessions_revoked": True,
+        "browser": "Firefox",
+        "os": None,
+    },
+    "detail": {"value": "legacy"},
+}
+
+RENEWAL = {
+    "grace_until": "2027-01-09T00:00:00Z",
+    "amount_needed_minor": 1_250_000,
+    "total_minor": 2_150_000,
+    "credit_balance_minor": 900_000,
+    "currency": "NGN",
 }
 
 CSV = "occurred_at,summary\r\n2027-01-02T10:00:00Z,'=SUM(A1)\r\n"
@@ -224,6 +250,64 @@ def test_alert_rule_ids_are_escaped(make_client) -> None:  # type: ignore[no-unt
         client.alerts.acknowledge("")
 
 
+def test_get_alert_rule(make_client) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(json_response(200, RULE))
+    rule = make_client(rec).alerts.rules.get("alr_1")
+    assert route(rec.requests[0]) == ("GET", "/public/v1/alert-rules/alr_1")
+    assert "idempotency-key" not in rec.requests[0].headers
+    assert rule["channels"] == RULE["channels"]
+    with pytest.raises(pantech.NotFoundError) as exc:
+        make_client(Recorder(problem(404, "ALERT_RULE_NOT_FOUND"))).alerts.rules.get("alr_9")
+    assert exc.value.code == "ALERT_RULE_NOT_FOUND"
+
+
+def test_list_alert_rules_carries_alert_types(make_client) -> None:  # type: ignore[no-untyped-def]
+    spec = {
+        "type": "vm_burst",
+        "title": "Many servers created",
+        "description": "Servers created in a short time.",
+        "cadence": "minute",
+        "severity": "warning",
+        "parameters": [{"name": "count", "description": "Servers.", "default": 5, "min": 2, "max": 1000}],
+    }
+    rec = Recorder(
+        json_response(200, {"data": [], "next_cursor": None, "alert_types": [spec], "database_alert_rules": {}})
+    )
+    rules = make_client(rec).alerts.rules.list()
+    assert rules["alert_types"][0]["parameters"][0]["default"] == 5
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda c: c.alerts.rules.update("alr_1", enabled=False),
+        lambda c: c.alerts.rules.delete("alr_1"),
+        lambda c: c.alerts.rules.test("alr_1"),
+        lambda c: c.alerts.acknowledge("alt_1"),
+    ],
+)
+def test_alert_writes_that_do_not_replay_are_sent_once(make_client, sleeps, call) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(problem(503, "SERVICE_UNAVAILABLE"), json_response(200, RULE))
+    with pytest.raises(pantech.InternalServerError):
+        call(make_client(rec))
+    assert len(rec.requests) == 1
+    rec = Recorder(httpx.ConnectError("reset"), json_response(200, RULE))
+    with pytest.raises(pantech.APIConnectionError):
+        call(make_client(rec))
+    assert len(rec.requests) == 1
+    # A plain 429 is refused before anything happens, so it is still retried, with the same key.
+    rec = Recorder(problem(429, "RATE_LIMITED", headers={"Retry-After": "1"}), json_response(200, RULE))
+    call(make_client(rec))
+    assert len(rec.requests) == 2
+    assert rec.requests[0].headers["Idempotency-Key"] == rec.requests[1].headers["Idempotency-Key"]
+    assert sleeps == [1.0]
+
+
+def test_alert_no_replay_set() -> None:
+    assert {"updateAlertRule", "deleteAlertRule", "testAlertRule", "acknowledgeAlert"} <= NO_REPLAY
+    assert "createAlertRule" not in NO_REPLAY
+
+
 def test_delete_alert_rule(make_client) -> None:  # type: ignore[no-untyped-def]
     rec = Recorder(httpx.Response(204))
     assert make_client(rec).alerts.rules.delete("alr_1") is None
@@ -355,6 +439,56 @@ def test_pro_required(make_client, call) -> None:  # type: ignore[no-untyped-def
     assert pantech.PRO_REQUIRED in pantech.AUDIT_LOG_ERROR_CODES
 
 
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda c: c.alerts.rules.get("alr_1"),
+        lambda c: c.alerts.rules.update("alr_1", enabled=True),
+        lambda c: c.alerts.list(),
+        lambda c: c.audit_log.list(),
+        lambda c: c.audit_log.export(),
+    ],
+)
+def test_pro_renewal_required(make_client, call) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(problem(402, "PRO_RENEWAL_REQUIRED", "Renew Pantech Pro.", **RENEWAL))
+    with pytest.raises(pantech.PaymentRequiredError) as exc:
+        call(make_client(rec))
+    err = exc.value
+    assert err.code == pantech.PRO_RENEWAL_REQUIRED == "PRO_RENEWAL_REQUIRED"
+    assert err.grace_until == "2027-01-09T00:00:00Z"
+    assert err.amount_needed_minor == 1_250_000
+    assert err.total_minor == 2_150_000
+    assert err.credit_balance_minor == 900_000
+    assert err.currency == "NGN"
+    assert len(rec.requests) == 1
+    assert err.code in pantech.ALERT_ERROR_CODES
+    assert err.code in pantech.AUDIT_LOG_ERROR_CODES
+
+
+def test_renewal_fields_are_none_when_absent_or_malformed(make_client) -> None:  # type: ignore[no-untyped-def]
+    with pytest.raises(pantech.PaymentRequiredError) as exc:
+        make_client(Recorder(problem(402, "PRO_REQUIRED"))).alerts.list()
+    err = exc.value
+    assert (err.grace_until, err.amount_needed_minor, err.total_minor, err.credit_balance_minor, err.currency) == (
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    bad = {"grace_until": 5, "amount_needed_minor": "12", "total_minor": True, "credit_balance_minor": 1.5}
+    with pytest.raises(pantech.PaymentRequiredError) as exc:
+        make_client(Recorder(problem(402, "PRO_RENEWAL_REQUIRED", currency="", **bad))).alerts.list()
+    err = exc.value
+    assert (err.grace_until, err.amount_needed_minor, err.total_minor, err.credit_balance_minor, err.currency) == (
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+
+
 def test_pro_billing_url() -> None:
     assert pantech.PRO_BILLING_URL == "https://console.pantechdynamics.com/billing"
 
@@ -369,7 +503,7 @@ def test_alerts_unavailable(make_client) -> None:  # type: ignore[no-untyped-def
 
 
 def test_list_audit_log_with_filters(make_client) -> None:  # type: ignore[no-untyped-def]
-    rec = Recorder(json_response(200, {"items": [ENTRY], "next_cursor": ""}))
+    rec = Recorder(json_response(200, {"data": [ENTRY, SECURITY_ENTRY], "next_cursor": None}))
     page = make_client(rec).audit_log.list(
         member_id="usr_1",
         api_key_id="key_1",
@@ -398,15 +532,26 @@ def test_list_audit_log_with_filters(make_client) -> None:  # type: ignore[no-un
         "limit": "100",
         "cursor": "c1",
     }
-    assert page["next_cursor"] == ""
-    assert page["items"][0]["actor"]["api_key_name"] == "ci"
-    assert page["items"][0]["location"] is None
+    assert page["next_cursor"] is None
+    assert page["data"][0]["actor"]["api_key_name"] == "ci"
+    assert page["data"][0]["location"] is None
+    assert page["data"][0]["account_security"] is None
+    security = page["data"][1]
+    assert security["kind"] == "account_security"
+    assert security["account_security"] == SECURITY_ENTRY["account_security"]
+    assert security["detail"] == {"value": "legacy"}
 
 
-def test_audit_log_list_all_follows_the_string_cursor(make_client) -> None:  # type: ignore[no-untyped-def]
+def test_list_audit_log_account_security_kind(make_client) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(json_response(200, {"data": [SECURITY_ENTRY], "next_cursor": None}))
+    make_client(rec).audit_log.list(kind="account_security", action="account_security.")
+    assert dict(rec.requests[0].url.params) == {"kind": "account_security", "action": "account_security."}
+
+
+def test_audit_log_list_all_follows_the_cursor(make_client) -> None:  # type: ignore[no-untyped-def]
     rec = Recorder(
-        json_response(200, {"items": [ENTRY], "next_cursor": "c2"}),
-        json_response(200, {"items": [{**ENTRY, "id": "ev_2"}], "next_cursor": ""}),
+        json_response(200, {"data": [ENTRY], "next_cursor": "c2"}),
+        json_response(200, {"data": [{**ENTRY, "id": "ev_2"}], "next_cursor": None}),
     )
     entries = list(make_client(rec).audit_log.list_all(kind="sign_in", from_="2026-12-01T00:00:00Z", limit=1))
     assert [e["id"] for e in entries] == ["ev_1", "ev_2"]
@@ -421,13 +566,13 @@ def test_audit_log_list_all_follows_the_string_cursor(make_client) -> None:  # t
 
 
 def test_audit_log_list_all_stops_on_a_repeated_cursor(make_client) -> None:  # type: ignore[no-untyped-def]
-    rec = Recorder(json_response(200, {"items": [ENTRY], "next_cursor": "same"}))
+    rec = Recorder(json_response(200, {"data": [ENTRY], "next_cursor": "same"}))
     assert len(list(make_client(rec).audit_log.list_all())) == 2
     assert len(rec.requests) == 2
 
 
 def test_audit_log_list_all_stops_on_a_null_cursor(make_client) -> None:  # type: ignore[no-untyped-def]
-    rec = Recorder(json_response(200, {"items": [], "next_cursor": None}))
+    rec = Recorder(json_response(200, {"data": [], "next_cursor": None}))
     assert list(make_client(rec).audit_log.list_all()) == []
     assert len(rec.requests) == 1
 
@@ -599,6 +744,38 @@ async def test_async_alert_rules(make_async_client) -> None:  # type: ignore[no-
     assert all(r.headers.get("Idempotency-Key") for r in rec.requests[1:])
 
 
+async def test_async_get_alert_rule_and_renewal(make_async_client) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(json_response(200, RULE))
+    assert (await make_async_client(rec).alerts.rules.get("alr_1"))["id"] == "alr_1"
+    assert route(rec.requests[0]) == ("GET", "/public/v1/alert-rules/alr_1")
+    client = make_async_client(Recorder(problem(402, "PRO_RENEWAL_REQUIRED", **RENEWAL)))
+    with pytest.raises(pantech.PaymentRequiredError) as exc:
+        await client.audit_log.list()
+    assert exc.value.code == "PRO_RENEWAL_REQUIRED"
+    assert exc.value.total_minor == 2_150_000
+
+
+@pytest.mark.parametrize("method", ["update", "delete", "acknowledge"])
+async def test_async_alert_writes_are_sent_once(make_async_client, method) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(problem(500, "INTERNAL"), json_response(200, RULE))
+    client = make_async_client(rec)
+    with pytest.raises(pantech.InternalServerError):
+        if method == "update":
+            await client.alerts.rules.update("alr_1", enabled=False)
+        elif method == "delete":
+            await client.alerts.rules.delete("alr_1")
+        else:
+            await client.alerts.acknowledge("alt_1")
+    assert len(rec.requests) == 1
+
+
+async def test_async_create_alert_rule_is_retried(make_async_client) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(problem(503, "SERVICE_UNAVAILABLE"), json_response(201, RULE))
+    await make_async_client(rec).alerts.rules.create(type="vm_burst")
+    assert len(rec.requests) == 2
+    assert rec.requests[0].headers["Idempotency-Key"] == rec.requests[1].headers["Idempotency-Key"]
+
+
 async def test_async_test_alert_rule_is_sent_once(make_async_client, sleeps) -> None:  # type: ignore[no-untyped-def]
     rec = Recorder(problem(502, "BAD_GATEWAY"), json_response(202, ALERT))
     with pytest.raises(pantech.InternalServerError):
@@ -651,15 +828,15 @@ async def test_async_pro_required(make_async_client) -> None:  # type: ignore[no
 
 async def test_async_audit_log(make_async_client) -> None:  # type: ignore[no-untyped-def]
     rec = Recorder(
-        json_response(200, {"items": [ENTRY], "next_cursor": ""}),
-        json_response(200, {"items": [ENTRY], "next_cursor": "c2"}),
-        json_response(200, {"items": [{**ENTRY, "id": "ev_2"}], "next_cursor": ""}),
+        json_response(200, {"data": [ENTRY], "next_cursor": None}),
+        json_response(200, {"data": [ENTRY], "next_cursor": "c2"}),
+        json_response(200, {"data": [{**ENTRY, "id": "ev_2"}], "next_cursor": None}),
         csv_response(CSV, "c9"),
     )
     client = make_async_client(rec)
     page = await client.audit_log.list(member_id="usr_1", to="2027-01-01T00:00:00Z")
     assert dict(rec.requests[0].url.params) == {"member_id": "usr_1", "to": "2027-01-01T00:00:00Z"}
-    assert page["next_cursor"] == ""
+    assert page["next_cursor"] is None
     ids: List[str] = [e["id"] async for e in client.audit_log.list_all(outcome="refused")]
     assert ids == ["ev_1", "ev_2"]
     assert dict(rec.requests[2].url.params) == {"outcome": "refused", "cursor": "c2"}

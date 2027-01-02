@@ -72,6 +72,7 @@ __all__ = [
     "KubernetesCostErrorCode",
     "KUBERNETES_COST_ERROR_CODES",
     "PRO_REQUIRED",
+    "PRO_RENEWAL_REQUIRED",
     "PRO_BILLING_URL",
 ]
 
@@ -373,8 +374,15 @@ PricingErrorCode = Literal[
 
 # Monitoring and alerts and the audit log are part of Pantech Pro: without it
 # they answer ``402 PRO_REQUIRED`` (a ``PaymentRequiredError``), after the
-# permission check. Pantech Pro is bought on the console's Billing page.
+# permission check. After Pro lapses, reads keep working for the time Pro
+# covered and changes answer PRO_REQUIRED. Pantech Pro is bought on the
+# console's Billing page.
 PRO_REQUIRED = "PRO_REQUIRED"
+# Pantech Pro's renewal is unpaid and in its grace days: the alert and audit
+# log routes wait for the renewal (coverage, streaming and alerting go on).
+# The error carries ``grace_until``, ``amount_needed_minor``, ``total_minor``
+# (with VAT), ``credit_balance_minor`` and ``currency``.
+PRO_RENEWAL_REQUIRED = "PRO_RENEWAL_REQUIRED"
 PRO_BILLING_URL = "https://console.pantechdynamics.com/billing"
 
 # The problem ``code``s of alert rules and alerts. ``ALERT_RULE_EXISTS`` (409):
@@ -385,6 +393,7 @@ PRO_BILLING_URL = "https://console.pantechdynamics.com/billing"
 # ``UNKNOWN_ALERT_TYPE`` to ``NOT_A_MEMBER`` as the entry's ``code``.
 AlertErrorCode = Literal[
     "PRO_REQUIRED",
+    "PRO_RENEWAL_REQUIRED",
     "ALERTS_UNAVAILABLE",
     "ALERT_RULE_EXISTS",
     "ALERT_RULE_NOT_FOUND",
@@ -409,6 +418,7 @@ AlertErrorCode = Literal[
 # gets 403 ``ACCESS_DENIED``.
 AuditLogErrorCode = Literal[
     "PRO_REQUIRED",
+    "PRO_RENEWAL_REQUIRED",
     "AUDIT_LOG_UNAVAILABLE",
     "INVALID_QUERY",
     "INVALID_FILTER",
@@ -506,6 +516,34 @@ class APIError(PantechError):
         """The HTTP status, under the name httpx uses."""
         return self.status
 
+    # The problem's renewal fields, present on ``402 PRO_RENEWAL_REQUIRED``
+    # (None otherwise). Amounts are whole minor units of ``currency``.
+
+    @property
+    def grace_until(self) -> Optional[str]:
+        """When Pantech Pro lapses unless renewed (RFC 3339), on ``PRO_RENEWAL_REQUIRED``."""
+        return _problem_str(self.body, "grace_until")
+
+    @property
+    def amount_needed_minor(self) -> Optional[int]:
+        """How much more credit the renewal needs, in minor units of ``currency``."""
+        return _problem_int(self.body, "amount_needed_minor")
+
+    @property
+    def total_minor(self) -> Optional[int]:
+        """The renewal's total with VAT, in minor units of ``currency``."""
+        return _problem_int(self.body, "total_minor")
+
+    @property
+    def credit_balance_minor(self) -> Optional[int]:
+        """The organization's credit, in minor units of ``currency``."""
+        return _problem_int(self.body, "credit_balance_minor")
+
+    @property
+    def currency(self) -> Optional[str]:
+        """``NGN`` or ``USD``: the currency of the renewal amounts."""
+        return _problem_str(self.body, "currency")
+
     def _message(self) -> str:
         text = self.detail if self.detail and not self._detail_repeats_fields() else self.title
         msg = f"{self.status}"
@@ -547,7 +585,10 @@ class PaymentRequiredError(APIError):
 
     ``code`` is ``PRO_REQUIRED`` when the organization is not on Pantech Pro
     (monitoring and alerts, the audit log); it is bought on the console's
-    Billing page (``PRO_BILLING_URL``).
+    Billing page (``PRO_BILLING_URL``). ``PRO_RENEWAL_REQUIRED``: Pro's renewal
+    is unpaid and in its grace days; renew before ``grace_until``, and
+    ``amount_needed_minor``, ``total_minor`` (with VAT), ``credit_balance_minor``
+    and ``currency`` say what it takes.
 
     ``domains.wait_for_order`` also raises it for an order ``awaiting_payment``
     (in US dollars the saved card is charged the difference; in naira the user
@@ -768,6 +809,16 @@ _STATUS_ERRORS: Dict[int, type] = {
     422: ValidationError,
     429: RateLimitError,
 }
+
+
+def _problem_str(body: Any, name: str) -> Optional[str]:
+    value = body.get(name) if isinstance(body, dict) else None
+    return value if isinstance(value, str) and value else None
+
+
+def _problem_int(body: Any, name: str) -> Optional[int]:
+    value = body.get(name) if isinstance(body, dict) else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def parse_retry_after(value: Optional[str]) -> Optional[float]:

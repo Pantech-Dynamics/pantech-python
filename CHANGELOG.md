@@ -6,21 +6,27 @@ All notable changes to the `pantech` package. The newest version heading
 
 ## 0.18.0 (2027-01-02)
 
-- Monitoring and alerts (Pantech Pro): `alerts.rules.list`, `create`, `update`, `delete` and `test`;
-  `alerts.list`, `list_all` and `acknowledge`. `alerts.rules.update` merges `parameters` but replaces `channels` as
-  a whole, so send every channel. `alerts.rules.test` is sent once and never retried after an error (the API does
-  not replay it), and a `429 ALERT_TEST_TOO_SOON` (one test a minute per rule) is raised at once as
-  `RateLimitError` instead of being retried after its `Retry-After`.
-- Audit log (Pantech Pro): `audit_log.list` (a page of `items` with a string `next_cursor`, empty on the last page),
+- Monitoring and alerts (Pantech Pro): `alerts.rules.list` (with `alert_types`, the catalogue of types and their
+  parameters), `get`, `create`, `update`, `delete` and `test`; `alerts.list`, `list_all` and `acknowledge`.
+  `alerts.rules.update` merges `parameters` but replaces `channels` as a whole, so send every channel. A retried
+  `create` is answered from the first attempt; `update`, `delete`, `test` and `acknowledge` are not replayed by the
+  API, so they are sent once and never retried after an error. A `429 ALERT_TEST_TOO_SOON` (one test a minute per
+  rule) is raised at once as `RateLimitError` instead of being retried after its `Retry-After`.
+- Audit log (Pantech Pro): `audit_log.list` (a page of `data` with `next_cursor`, `None` on the last page),
   `audit_log.list_all`, which follows it, and `audit_log.export`, which returns `{"csv": ..., "next_cursor": ...}`:
   the CSV text as sent and the `Pantech-Next-Cursor` header (`pantech.types.CSVPage`). Filters: `member_id`,
-  `api_key_id`, `action`, `resource_type`, `resource_id`, `outcome`, `kind`, `from_` and `to`.
+  `api_key_id`, `action`, `resource_type`, `resource_id`, `outcome`, `kind` (`action`, `sign_in` or
+  `account_security`), `from_` (inclusive) and `to` (exclusive). Entries carry `account_security` (a member's own
+  password, two-factor, passkey, recovery code, email and sign-out changes) and `detail` as an object or `None`.
 - Kubernetes cost insights: `kubernetes.get_costs(cluster_id, from_=..., to=..., group_by=...)`,
   `kubernetes.get_cost_recommendations`, `kubernetes.get_cost_insights` and
   `kubernetes.set_cost_insights(cluster_id, enabled=...)`. Amounts are minor units excl. VAT, and `None` when
   unpriced.
 - `PRO_REQUIRED` (a `402`, `PaymentRequiredError`) answers the Pantech Pro features when the organization does not
-  have it: `pantech.PRO_REQUIRED` and `pantech.PRO_BILLING_URL` (the console's Billing page). Typed codes with
+  have it (or, for changes, after it lapsed): `pantech.PRO_REQUIRED` and `pantech.PRO_BILLING_URL` (the console's
+  Billing page). `PRO_RENEWAL_REQUIRED` (`pantech.PRO_RENEWAL_REQUIRED`) answers while Pro's renewal is unpaid and
+  in its grace days; every `APIError` exposes the problem's `grace_until`, `amount_needed_minor`, `total_minor`
+  (with VAT), `credit_balance_minor` and `currency` (`None` when absent). Typed codes with
   their sets: `AlertErrorCode` / `ALERT_ERROR_CODES` (with the `422` field codes), `AuditLogErrorCode` /
   `AUDIT_LOG_ERROR_CODES` and `KubernetesCostErrorCode` / `KUBERNETES_COST_ERROR_CODES`.
 - IAM: `iam.actions.list()` entries carry `named_only`: an action such as `audit_logs:Read` is granted only by a

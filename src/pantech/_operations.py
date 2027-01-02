@@ -511,6 +511,7 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
     # Monitoring and alerts (Pantech Pro)
     "listAlertRules": ("GET", "/alert-rules", "alerts.rules.list"),
     "createAlertRule": ("POST", "/alert-rules", "alerts.rules.create"),
+    "getAlertRule": ("GET", "/alert-rules/{alert_rule_id}", "alerts.rules.get"),
     "updateAlertRule": ("PATCH", "/alert-rules/{alert_rule_id}", "alerts.rules.update"),
     "deleteAlertRule": ("DELETE", "/alert-rules/{alert_rule_id}", "alerts.rules.delete"),
     "testAlertRule": ("POST", "/alert-rules/{alert_rule_id}/test", "alerts.rules.test"),
@@ -922,9 +923,14 @@ NO_REPLAY: FrozenSet[str] = frozenset(
         "createCloudAgentEnrollment",
         "invokeFunction",
         "mintDatabaseIAMToken",
-        # The alert handlers keep no idempotency record: a retry sends another
-        # test alert (or is refused with 429 ALERT_TEST_TOO_SOON).
+        # Alert rule changes, tests and acknowledgements keep no idempotency
+        # record (a create does): a retried test sends another test alert (or
+        # is refused with 429 ALERT_TEST_TOO_SOON), and a retried change or
+        # acknowledgement would run again.
+        "updateAlertRule",
+        "deleteAlertRule",
         "testAlertRule",
+        "acknowledgeAlert",
         # Secrets shown once: the API refuses a replay (TUNNEL_CREDENTIAL_REPLAYED)
         # or keeps no copy to replay (the app password), so a retry could
         # only fail or lose the secret.

@@ -7,7 +7,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, AsyncIterator, Dict, List, Literal, Optional, Union, cast
 
 from .._resource import (
-    AsyncAuditLogHelpers,
     AsyncCertificateWaiter,
     AsyncCloudConnectionWaiter,
     AsyncCloudScanWaiter,
@@ -42,7 +41,8 @@ from ..types._generated import (
     AppList,
     ApplyKubernetesManifestResponse,
     AppSettings,
-    AuditLogPage,
+    AuditLogEntry,
+    AuditLogList,
     Bucket,
     BucketImport,
     BucketImportList,
@@ -9154,8 +9154,8 @@ class AsyncAlertsRulesResource(AsyncResource):
 
         ``POST /alert-rules``
 
-        One rule per type: a second answers ``409 ALERT_RULE_EXISTS``, and so does a retry of a
-        create that succeeded.
+        One rule per type: a second answers ``409 ALERT_RULE_EXISTS``. A retry with the same
+        ``Idempotency-Key`` returns the rule the first attempt created.
         """
         return cast(
             "AlertRule",
@@ -9179,6 +9179,32 @@ class AsyncAlertsRulesResource(AsyncResource):
             ),
         )
 
+    async def get(
+        self,
+        alert_rule_id: str,
+        *,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AlertRule:
+        """Get an alert rule.
+
+        ``GET /alert-rules/{alert_rule_id}``
+
+        Args:
+          alert_rule_id: The rule's id, e.g. `alr_...`.
+        """
+        return cast(
+            "AlertRule",
+            await self._client.request(
+                "GET",
+                f"/alert-rules/{path_param(alert_rule_id)}",
+                query=merge_params({}, extra_query),
+                extra_headers=extra_headers,
+                timeout=timeout,
+            ),
+        )
+
     async def update(
         self,
         alert_rule_id: str,
@@ -9197,10 +9223,12 @@ class AsyncAlertsRulesResource(AsyncResource):
 
         ``PATCH /alert-rules/{alert_rule_id}``
 
+        Not replayed by the API, so it is sent once and not retried after an error.
+
         Fields left out keep their value and ``parameters`` is merged onto the rule's, but ``channels``
         replaces the rule's channels as a whole: a boolean left out becomes false, and no
-        ``email_recipients`` means the owners and admins. To change one channel, read the rule and send
-        its full ``channels`` with the change.
+        ``email_recipients`` means the owners and admins. To change one channel, read the rule with
+        ``alerts.rules.get`` and send its full ``channels`` with the change.
 
         Args:
           alert_rule_id: The rule's id, e.g. `alr_...`.
@@ -9221,6 +9249,7 @@ class AsyncAlertsRulesResource(AsyncResource):
                     extra_body,
                 ),
                 idempotency_key=idempotency_key,
+                no_replay=True,
                 extra_headers=extra_headers,
                 timeout=timeout,
             ),
@@ -9239,6 +9268,8 @@ class AsyncAlertsRulesResource(AsyncResource):
 
         ``DELETE /alert-rules/{alert_rule_id}``
 
+        Not replayed by the API, so it is sent once and not retried after an error.
+
         Args:
           alert_rule_id: The rule's id, e.g. `alr_...`.
         """
@@ -9247,6 +9278,7 @@ class AsyncAlertsRulesResource(AsyncResource):
             f"/alert-rules/{path_param(alert_rule_id)}",
             query=merge_params({}, extra_query),
             idempotency_key=idempotency_key,
+            no_replay=True,
             extra_headers=extra_headers,
             timeout=timeout,
         )
@@ -9349,6 +9381,8 @@ class AsyncAlertsResource(AsyncResource):
 
         ``POST /alerts/{alert_id}/acknowledge``
 
+        Not replayed by the API, so it is sent once and not retried after an error.
+
         Args:
           alert_id: The alert's id, e.g. `alt_...`.
         """
@@ -9359,14 +9393,15 @@ class AsyncAlertsResource(AsyncResource):
                 f"/alerts/{path_param(alert_id)}/acknowledge",
                 query=merge_params({}, extra_query),
                 idempotency_key=idempotency_key,
+                no_replay=True,
                 extra_headers=extra_headers,
                 timeout=timeout,
             ),
         )
 
 
-class AsyncAuditLogResource(AsyncAuditLogHelpers):
-    """The organization's audit log (Pantech Pro): sign-ins and every change made through the console and the API, as JSON pages or CSV."""
+class AsyncAuditLogResource(AsyncResource):
+    """The organization's audit log (Pantech Pro): sign-ins, account security changes and every change made through the console and the API, as JSON pages or CSV."""
 
     async def list(
         self,
@@ -9377,7 +9412,7 @@ class AsyncAuditLogResource(AsyncAuditLogHelpers):
         resource_type: Union[str, NotGiven] = NOT_GIVEN,
         resource_id: Union[str, NotGiven] = NOT_GIVEN,
         outcome: Union[Literal["allowed", "refused"], NotGiven] = NOT_GIVEN,
-        kind: Union[Literal["action", "sign_in"], NotGiven] = NOT_GIVEN,
+        kind: Union[Literal["action", "sign_in", "account_security"], NotGiven] = NOT_GIVEN,
         from_: Union[str, NotGiven] = NOT_GIVEN,
         to: Union[str, NotGiven] = NOT_GIVEN,
         limit: Union[int, NotGiven] = NOT_GIVEN,
@@ -9385,16 +9420,31 @@ class AsyncAuditLogResource(AsyncAuditLogHelpers):
         extra_headers: Optional[Headers] = None,
         extra_query: Optional[Query] = None,
         timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
-    ) -> AuditLogPage:
+    ) -> AuditLogList:
         """Read the audit log.
 
         ``GET /audit-log``
 
-        A page is ``{"items": [...], "next_cursor": "..."}``; ``next_cursor`` is empty on the last
-        page. ``list_all`` follows it through every page.
+        ``from_`` is inclusive and ``to`` exclusive (RFC 3339). Only the time the organization had Pantech
+        Pro is shown, for up to 13 months. ``list_all`` follows ``next_cursor`` until it is null.
+
+        Args:
+          member_id: One member's actions, sign-ins and account security changes.
+          api_key_id: One API key's actions.
+          action: An action name, or a prefix of one: `instances.`, `sign_in.`,
+              `account_security.`.
+          resource_type: A resource type such as `ssh_key`, or an id prefix such as `sshk`.
+          resource_id: One resource's actions.
+          outcome: `allowed`: what the platform let happen (it may still have failed);
+              `refused`: what it refused.
+          kind: One kind of row.
+          from_: Inclusive, RFC 3339.
+          to: Exclusive, RFC 3339.
+          limit: Rows per page.
+          cursor: The previous page's `next_cursor`, with the same filters.
         """
         return cast(
-            "AuditLogPage",
+            "AuditLogList",
             await self._client.request(
                 "GET",
                 "/audit-log",
@@ -9419,6 +9469,62 @@ class AsyncAuditLogResource(AsyncAuditLogHelpers):
             ),
         )
 
+    def list_all(
+        self,
+        *,
+        member_id: Union[str, NotGiven] = NOT_GIVEN,
+        api_key_id: Union[str, NotGiven] = NOT_GIVEN,
+        action: Union[str, NotGiven] = NOT_GIVEN,
+        resource_type: Union[str, NotGiven] = NOT_GIVEN,
+        resource_id: Union[str, NotGiven] = NOT_GIVEN,
+        outcome: Union[Literal["allowed", "refused"], NotGiven] = NOT_GIVEN,
+        kind: Union[Literal["action", "sign_in", "account_security"], NotGiven] = NOT_GIVEN,
+        from_: Union[str, NotGiven] = NOT_GIVEN,
+        to: Union[str, NotGiven] = NOT_GIVEN,
+        limit: Union[int, NotGiven] = NOT_GIVEN,
+        extra_headers: Optional[Headers] = None,
+        extra_query: Optional[Query] = None,
+        timeout: Union[Timeout, NotGiven] = NOT_GIVEN,
+    ) -> AsyncIterator[AuditLogEntry]:
+        """Read the audit log, following ``next_cursor`` through every page.
+
+        ``GET /audit-log``
+
+        Args:
+          member_id: One member's actions, sign-ins and account security changes.
+          api_key_id: One API key's actions.
+          action: An action name, or a prefix of one: `instances.`, `sign_in.`,
+              `account_security.`.
+          resource_type: A resource type such as `ssh_key`, or an id prefix such as `sshk`.
+          resource_id: One resource's actions.
+          outcome: `allowed`: what the platform let happen (it may still have failed);
+              `refused`: what it refused.
+          kind: One kind of row.
+          from_: Inclusive, RFC 3339.
+          to: Exclusive, RFC 3339.
+          limit: Rows per page.
+        """
+        return self._client._paginate(
+            "/audit-log",
+            query=merge_params(
+                {
+                    "member_id": member_id,
+                    "api_key_id": api_key_id,
+                    "action": action,
+                    "resource_type": resource_type,
+                    "resource_id": resource_id,
+                    "outcome": outcome,
+                    "kind": kind,
+                    "from": from_,
+                    "to": to,
+                    "limit": limit,
+                },
+                extra_query,
+            ),
+            extra_headers=extra_headers,
+            timeout=timeout,
+        )
+
     async def export(
         self,
         *,
@@ -9428,7 +9534,7 @@ class AsyncAuditLogResource(AsyncAuditLogHelpers):
         resource_type: Union[str, NotGiven] = NOT_GIVEN,
         resource_id: Union[str, NotGiven] = NOT_GIVEN,
         outcome: Union[Literal["allowed", "refused"], NotGiven] = NOT_GIVEN,
-        kind: Union[Literal["action", "sign_in"], NotGiven] = NOT_GIVEN,
+        kind: Union[Literal["action", "sign_in", "account_security"], NotGiven] = NOT_GIVEN,
         from_: Union[str, NotGiven] = NOT_GIVEN,
         to: Union[str, NotGiven] = NOT_GIVEN,
         limit: Union[int, NotGiven] = NOT_GIVEN,
@@ -9444,6 +9550,21 @@ class AsyncAuditLogResource(AsyncAuditLogHelpers):
         Returns ``{"csv": ..., "next_cursor": ...}``: the CSV text as sent (up to ``limit`` rows, 5,000
         at most) and the ``Pantech-Next-Cursor`` header, empty on the last page. Pass ``next_cursor`` back
         as ``cursor`` with the same filters for the next rows.
+
+        Args:
+          member_id: One member's actions, sign-ins and account security changes.
+          api_key_id: One API key's actions.
+          action: An action name, or a prefix of one: `instances.`, `sign_in.`,
+              `account_security.`.
+          resource_type: A resource type such as `ssh_key`, or an id prefix such as `sshk`.
+          resource_id: One resource's actions.
+          outcome: `allowed`: what the platform let happen (it may still have failed);
+              `refused`: what it refused.
+          kind: One kind of row.
+          from_: Inclusive, RFC 3339.
+          to: Exclusive, RFC 3339.
+          limit: Rows in this CSV.
+          cursor: The previous request's `Pantech-Next-Cursor`, with the same filters.
         """
         return cast(
             "CSVPage",

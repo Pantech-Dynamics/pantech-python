@@ -37,11 +37,12 @@ __all__ = [
     "AttachPublicIPRequest",
     "AttachVolumeRequest",
     "AuditLogEntry",
+    "AuditLogEntryAccountSecurity",
     "AuditLogEntryActor",
     "AuditLogEntryLocation",
     "AuditLogEntrySignIn",
     "AuditLogEntryTarget",
-    "AuditLogPage",
+    "AuditLogList",
     "Bucket",
     "BucketImport",
     "BucketImportDestination",
@@ -4679,7 +4680,8 @@ class RateCardMetersItemPricesItem(TypedDict):
 class RateCardMetersItem(TypedDict):
     meter: str
     # `compute`, `block_storage`, `networking`, `dns`, `object_storage`, `databases`,
-    # `functions` or `container_registry`.
+    # `functions`, `container_registry` or `pro` (Pantech Pro, a month per organization; listed
+    # only while Pro is switched on for customers).
     product: str
     name: str
     # `charge`, or `credit` for a discount (negative amounts).
@@ -5044,15 +5046,32 @@ class AuditLogEntrySignIn(TypedDict, total=False):
     impossible_travel: bool
 
 
+class AuditLogEntryAccountSecurity(TypedDict, total=False):
+    """Set on an account_security row: never a code, an address or anything the member typed."""
+
+    factor_type: Optional[str]
+    # For a removal: whether two-factor stays on.
+    mfa_enabled: Optional[bool]
+    # Whether the change signed the member out of every session.
+    sessions_revoked: bool
+    browser: Optional[str]
+    os: Optional[str]
+
+
 class AuditLogEntry(TypedDict):
     # Opaque; unique within the log.
     id: str
-    kind: Literal["action", "sign_in"]
+    # action: a change made through the console or the API; sign_in: a member's sign-in attempt;
+    # account_security: a member's own security change (password, two-factor, passkeys, recovery
+    # codes, email, sessions signed out).
+    kind: Literal["action", "sign_in", "account_security"]
     occurred_at: str
     summary: str
     actor: AuditLogEntryActor
-    # A dotted action name (`ssh-keys.create`, `instances.stop`) or `sign_in.succeeded` /
-    # `sign_in.failed`.
+    # A dotted action name (`ssh-keys.create`, `instances.stop`), `sign_in.succeeded` /
+    # `sign_in.failed`, or an `account_security.` action: `password_changed`, `password_reset`,
+    # `mfa_added`, `mfa_removed`, `passkey_added`, `passkey_removed`, `mfa_reset_by_email`,
+    # `recovery_codes_regenerated`, `email_changed`, `sessions_revoked`.
     action: str
     target: Optional[AuditLogEntryTarget]
     outcome: Literal["allowed", "refused"]
@@ -5065,14 +5084,16 @@ class AuditLogEntry(TypedDict):
     location: Optional[AuditLogEntryLocation]
     request_id: Optional[str]
     sign_in: Optional[AuditLogEntrySignIn]
-    # Extra JSON from older audit sources
-    detail: Any
+    # Set on an account_security row: never a code, an address or anything the member typed.
+    account_security: Optional[AuditLogEntryAccountSecurity]
+    # Extra JSON kept by older audit sources (a before and after state), or null.
+    detail: Optional[Dict[str, Any]]
 
 
-class AuditLogPage(TypedDict):
-    items: List[AuditLogEntry]
-    # Empty on the last page.
-    next_cursor: str
+class AuditLogList(TypedDict):
+    data: List[AuditLogEntry]
+    # Null on the last page.
+    next_cursor: Optional[str]
 
 
 class ProblemErrorsItem(TypedDict):
@@ -5105,6 +5126,17 @@ class Problem(_ProblemRequired, total=False):
     # Present on `TOP_UP_LIMIT_REACHED` and `TOP_UP_COOLDOWN`: when a card top-up may be tried
     # again (RFC 3339, UTC).
     retry_after: str
+    # Present on `PRO_RENEWAL_REQUIRED`: when Pantech Pro lapses unless renewed.
+    grace_until: Optional[str]
+    # Present on `PRO_RENEWAL_REQUIRED`: how much more credit the month needs, in minor units of
+    # `currency`.
+    amount_needed_minor: int
+    # Present on `PRO_RENEWAL_REQUIRED`: the month's total with VAT, in minor units.
+    total_minor: int
+    # Present on `PRO_RENEWAL_REQUIRED`: the organization's credit, in minor units.
+    credit_balance_minor: int
+    # Present on `PRO_RENEWAL_REQUIRED`: `NGN` or `USD`.
+    currency: str
     # Present on `VALIDATION_FAILED`: one entry per invalid field.
     errors: List[ProblemErrorsItem]
 
@@ -5991,7 +6023,10 @@ class Alert(TypedDict):
 
 class AlertRuleList(TypedDict):
     data: List[AlertRule]
+    # Always null: the list is one page (at most one rule per type).
     next_cursor: Optional[str]
+    # The catalogue of alert types with their parameters and ranges, as the console shows it.
+    alert_types: List[AlertTypeSpec]
     database_alert_rules: DatabaseAlertRulesPointer
 
 

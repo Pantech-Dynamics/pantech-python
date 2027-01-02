@@ -43,7 +43,6 @@ BASES = {
     "certificates": "CertificateWaiter",
     "functions": "FunctionsHelpers",
     "billing.focus": "FocusExportHelpers",
-    "audit_log": "AuditLogHelpers",
     "migrate.migrations.proposals": "MigrationProposalWaiter",
 }
 
@@ -109,8 +108,8 @@ FAMILY_DOCS = {
         "Database alert rules stay on each database."
     ),
     "audit_log": (
-        "The organization's audit log (Pantech Pro): sign-ins and every change made through the console and the API, "
-        "as JSON pages or CSV."
+        "The organization's audit log (Pantech Pro): sign-ins, account security changes and every change made through "
+        "the console and the API, as JSON pages or CSV."
     ),
     "migrate": (
         "Move from another cloud: connect an account, scan it, plan the move with prices and Terraform, "
@@ -193,12 +192,12 @@ METHOD_NOTES = {
     "updateAlertRule": [
         "Fields left out keep their value and ``parameters`` is merged onto the rule's, but ``channels``",
         "replaces the rule's channels as a whole: a boolean left out becomes false, and no",
-        "``email_recipients`` means the owners and admins. To change one channel, read the rule and send",
-        "its full ``channels`` with the change.",
+        "``email_recipients`` means the owners and admins. To change one channel, read the rule with",
+        "``alerts.rules.get`` and send its full ``channels`` with the change.",
     ],
     "createAlertRule": [
-        "One rule per type: a second answers ``409 ALERT_RULE_EXISTS``, and so does a retry of a",
-        "create that succeeded.",
+        "One rule per type: a second answers ``409 ALERT_RULE_EXISTS``. A retry with the same",
+        "``Idempotency-Key`` returns the rule the first attempt created.",
     ],
     "testAlertRule": [
         "At most one test a minute per rule: a sooner one raises ``RateLimitError`` with",
@@ -218,8 +217,8 @@ METHOD_NOTES = {
         "Nothing is changed for you: apply a change in your manifests.",
     ],
     "listAuditLog": [
-        'A page is ``{"items": [...], "next_cursor": "..."}``; ``next_cursor`` is empty on the last',
-        "page. ``list_all`` follows it through every page.",
+        "``from_`` is inclusive and ``to`` exclusive (RFC 3339). Only the time the organization had Pantech",
+        "Pro is shown, for up to 13 months. ``list_all`` follows ``next_cursor`` until it is null.",
     ],
 }
 

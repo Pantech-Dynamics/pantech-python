@@ -31,6 +31,7 @@ from ._exceptions import (
     MIGRATE_ERROR_CODES,
     PRICING_ERROR_CODES,
     PRO_BILLING_URL,
+    PRO_RENEWAL_REQUIRED,
     PRO_REQUIRED,
     REGISTRY_ERROR_CODES,
     TUNNEL_ERROR_CODES,
@@ -152,6 +153,7 @@ __all__ = [
     "KubernetesCostErrorCode",
     "KUBERNETES_COST_ERROR_CODES",
     "PRO_REQUIRED",
+    "PRO_RENEWAL_REQUIRED",
     "PRO_BILLING_URL",
     "__version__",
 ]
