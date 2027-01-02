@@ -4,8 +4,31 @@ All notable changes to the `pantech` package. The newest version heading
 (`## X.Y.Z (YYYY-MM-DD)`) is released when it reaches `main`: see
 `.github/workflows/release.yml`. Put work in progress under `## Unreleased`.
 
-## Unreleased
+## 0.18.0 (2027-01-02)
 
+- Monitoring and alerts (Pantech Pro): `alerts.rules.list`, `create`, `update`, `delete` and `test`;
+  `alerts.list`, `list_all` and `acknowledge`. `alerts.rules.update` merges `parameters` but replaces `channels` as
+  a whole, so send every channel. `alerts.rules.test` is sent once and never retried after an error (the API does
+  not replay it), and a `429 ALERT_TEST_TOO_SOON` (one test a minute per rule) is raised at once as
+  `RateLimitError` instead of being retried after its `Retry-After`.
+- Audit log (Pantech Pro): `audit_log.list` (a page of `items` with a string `next_cursor`, empty on the last page),
+  `audit_log.list_all`, which follows it, and `audit_log.export`, which returns `{"csv": ..., "next_cursor": ...}`:
+  the CSV text as sent and the `Pantech-Next-Cursor` header (`pantech.types.CSVPage`). Filters: `member_id`,
+  `api_key_id`, `action`, `resource_type`, `resource_id`, `outcome`, `kind`, `from_` and `to`.
+- Kubernetes cost insights: `kubernetes.get_costs(cluster_id, from_=..., to=..., group_by=...)`,
+  `kubernetes.get_cost_recommendations`, `kubernetes.get_cost_insights` and
+  `kubernetes.set_cost_insights(cluster_id, enabled=...)`. Amounts are minor units excl. VAT, and `None` when
+  unpriced.
+- `PRO_REQUIRED` (a `402`, `PaymentRequiredError`) answers the Pantech Pro features when the organization does not
+  have it: `pantech.PRO_REQUIRED` and `pantech.PRO_BILLING_URL` (the console's Billing page). Typed codes with
+  their sets: `AlertErrorCode` / `ALERT_ERROR_CODES` (with the `422` field codes), `AuditLogErrorCode` /
+  `AUDIT_LOG_ERROR_CODES` and `KubernetesCostErrorCode` / `KUBERNETES_COST_ERROR_CODES`.
+- IAM: `iam.actions.list()` entries carry `named_only`: an action such as `audit_logs:Read` is granted only by a
+  statement that names it exactly, and an API key only when its own policy names it. New actions such as
+  `alerts:Read`, `alerts:Manage`, `kubernetes:ReadCosts`, `kubernetes:ManageInsights`, `audit_logs:Read` and
+  `audit_logs:ManageStreaming` can be named in statements.
+- The vendored spec also lists `listInstancePublicIPs`, `addInstancePublicIPs` and `detachInstancePublicIPs`; they
+  are not wrapped yet: call `client.request`.
 - Functions: `runtime` accepts `"go1.27"` (Go 1.27); `"go1.25"` is deprecated but still deploys. `FunctionVersion` has `runtime_notice`, the API's notice on a version whose runtime is deprecated.
 
 ## 0.17.0 (2026-12-27)

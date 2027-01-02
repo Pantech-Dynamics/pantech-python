@@ -467,6 +467,22 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
         "/kubernetes-clusters/{cluster_id}/addons/{addon_name}/toggle",
         "kubernetes.addons.toggle",
     ),
+    "getKubernetesClusterCosts": ("GET", "/kubernetes-clusters/{cluster_id}/costs", "kubernetes.get_costs"),
+    "getKubernetesClusterCostRecommendations": (
+        "GET",
+        "/kubernetes-clusters/{cluster_id}/cost-recommendations",
+        "kubernetes.get_cost_recommendations",
+    ),
+    "getKubernetesClusterCostInsights": (
+        "GET",
+        "/kubernetes-clusters/{cluster_id}/cost-insights",
+        "kubernetes.get_cost_insights",
+    ),
+    "setKubernetesClusterCostInsights": (
+        "PUT",
+        "/kubernetes-clusters/{cluster_id}/cost-insights",
+        "kubernetes.set_cost_insights",
+    ),
     # SSH keys
     "listSSHKeys": ("GET", "/ssh-keys", "ssh_keys.list"),
     "createSSHKey": ("POST", "/ssh-keys", "ssh_keys.create"),
@@ -492,6 +508,17 @@ OPERATIONS: Dict[str, Tuple[str, str, str]] = {
         "/webhooks/{webhook_id}/deliveries/{delivery_id}/redeliver",
         "webhooks.deliveries.redeliver",
     ),
+    # Monitoring and alerts (Pantech Pro)
+    "listAlertRules": ("GET", "/alert-rules", "alerts.rules.list"),
+    "createAlertRule": ("POST", "/alert-rules", "alerts.rules.create"),
+    "updateAlertRule": ("PATCH", "/alert-rules/{alert_rule_id}", "alerts.rules.update"),
+    "deleteAlertRule": ("DELETE", "/alert-rules/{alert_rule_id}", "alerts.rules.delete"),
+    "testAlertRule": ("POST", "/alert-rules/{alert_rule_id}/test", "alerts.rules.test"),
+    "listAlerts": ("GET", "/alerts", "alerts.list"),
+    "acknowledgeAlert": ("POST", "/alerts/{alert_id}/acknowledge", "alerts.acknowledge"),
+    # Audit log (Pantech Pro)
+    "listAuditLog": ("GET", "/audit-log", "audit_log.list"),
+    "exportAuditLog": ("GET", "/audit-log/export", "audit_log.export"),
     # Migrate
     "listCloudConnections": ("GET", "/cloud-connections", "migrate.connections.list"),
     "createCloudConnection": ("POST", "/cloud-connections", "migrate.connections.create"),
@@ -895,6 +922,9 @@ NO_REPLAY: FrozenSet[str] = frozenset(
         "createCloudAgentEnrollment",
         "invokeFunction",
         "mintDatabaseIAMToken",
+        # The alert handlers keep no idempotency record: a retry sends another
+        # test alert (or is refused with 429 ALERT_TEST_TOO_SOON).
+        "testAlertRule",
         # Secrets shown once: the API refuses a replay (TUNNEL_CREDENTIAL_REPLAYED)
         # or keeps no copy to replay (the app password), so a retry could
         # only fail or lose the secret.
@@ -925,6 +955,8 @@ NOT_IN_SDK: Dict[str, str] = {
     "createEmailDomain": _EMAIL,
     "createEmailSendingKey": _EMAIL,
     "deleteEmailDomain": _EMAIL,
+    "addInstancePublicIPs": _NOT_WRAPPED,
+    "detachInstancePublicIPs": _NOT_WRAPPED,
     "getDatabaseCACertificate": _NOT_WRAPPED,
     "getEmail": _EMAIL,
     "getEmailDomain": _EMAIL,
@@ -939,6 +971,7 @@ NOT_IN_SDK: Dict[str, str] = {
     "listEmailSuppressions": _EMAIL,
     "removeEmailSuppression": _EMAIL,
     "rescheduleEmail": _EMAIL,
+    "listInstancePublicIPs": _NOT_WRAPPED,
     "resetInstancePassword": _NOT_WRAPPED,
     "revokeEmailSendingKey": _EMAIL,
     "sendEmail": _EMAIL,

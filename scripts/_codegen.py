@@ -270,9 +270,17 @@ class TypeRegistry:
             if name in done:
                 return
             done.add(name)
-            for base in self.defs[name].bases:
+            td = self.defs[name]
+            for base in td.bases:
                 emit(base)
-            out.extend(self._render_def(self.defs[name]))
+            # The functional syntax (a field named like a keyword) evaluates its
+            # field types at once, so the TypedDicts they name come first.
+            if any(keyword.iskeyword(f[0]) for f in td.fields):
+                for _fname, ftype, _req, _doc in td.fields:
+                    for ref in re.findall(r"\b[A-Z][A-Za-z0-9]*\b", ftype):
+                        if ref in self.defs:
+                            emit(ref)
+            out.extend(self._render_def(td))
 
         for name in self.order:
             emit(name)
@@ -373,7 +381,9 @@ class OperationSpec:
     has_body: bool
     binary_body: bool  # True when requestBody is application/octet-stream
     body_extra_allowed: bool
-    returns: str  # a type expression, "None", "bytes", "octet-stream", "text", "yaml" or "stream"
+    # A type expression, "None", "bytes", "octet-stream", "text", "yaml", "stream" or "csv-page" (CSV text and
+    # the Pantech-Next-Cursor header, as a CSVPage).
+    returns: str
     page_item: Optional[str]  # the item type when the response is a cursor page
     # True when the JSON body is any value rather than an object (a function
     # invoke's event): the method takes it whole as `body`.
@@ -485,6 +495,11 @@ def _response_type(reg: TypeRegistry, op: Dict[str, Any], ctx: str) -> Tuple[str
         if "text/event-stream" in content:
             return "stream", None
         if "application/json" not in content:
+            # A CSV page: the rows, and the next page's cursor in a header.
+            if any(ct.startswith("text/csv") for ct in content) and "Pantech-Next-Cursor" in (
+                resp.get("headers") or {}
+            ):
+                return "csv-page", None
             if any(ct.startswith("text/") for ct in content):
                 return "text", None
             if "application/yaml" in content:

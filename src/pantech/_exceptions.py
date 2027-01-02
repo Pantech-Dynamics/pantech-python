@@ -65,6 +65,14 @@ __all__ = [
     "DATABASE_ENGINE_ERROR_CODES",
     "PricingErrorCode",
     "PRICING_ERROR_CODES",
+    "AlertErrorCode",
+    "ALERT_ERROR_CODES",
+    "AuditLogErrorCode",
+    "AUDIT_LOG_ERROR_CODES",
+    "KubernetesCostErrorCode",
+    "KUBERNETES_COST_ERROR_CODES",
+    "PRO_REQUIRED",
+    "PRO_BILLING_URL",
 ]
 
 # The problem ``code``s Pantech DNS answers with, besides the platform's usual
@@ -363,6 +371,63 @@ PricingErrorCode = Literal[
     "INVALID_QUANTITY",
 ]
 
+# Monitoring and alerts and the audit log are part of Pantech Pro: without it
+# they answer ``402 PRO_REQUIRED`` (a ``PaymentRequiredError``), after the
+# permission check. Pantech Pro is bought on the console's Billing page.
+PRO_REQUIRED = "PRO_REQUIRED"
+PRO_BILLING_URL = "https://console.pantechdynamics.com/billing"
+
+# The problem ``code``s of alert rules and alerts. ``ALERT_RULE_EXISTS`` (409):
+# one rule per type, and a retried create that succeeded answers it too.
+# ``ALERT_TEST_TOO_SOON`` (429, ``Retry-After: 60``): one test a minute per
+# rule; the SDK raises it at once instead of waiting. A ``422
+# VALIDATION_FAILED`` names the field, with one of the field codes from
+# ``UNKNOWN_ALERT_TYPE`` to ``NOT_A_MEMBER`` as the entry's ``code``.
+AlertErrorCode = Literal[
+    "PRO_REQUIRED",
+    "ALERTS_UNAVAILABLE",
+    "ALERT_RULE_EXISTS",
+    "ALERT_RULE_NOT_FOUND",
+    "ALERT_NOT_FOUND",
+    "ALERT_TEST_TOO_SOON",
+    "CONFLICT",
+    "VALIDATION_FAILED",
+    "UNKNOWN_ALERT_TYPE",
+    "UNKNOWN_PARAMETER",
+    "OUT_OF_RANGE",
+    "NOTHING_TO_WATCH",
+    "NO_CHANNEL",
+    "TOO_MANY_RECIPIENTS",
+    "INVALID_RECIPIENT",
+    "NOT_A_MEMBER",
+]
+
+# The problem ``code``s of the audit log. ``INVALID_QUERY`` names a bad filter
+# or cursor, ``INVALID_FILTER`` a bad time (400); ``FILTER_BY_MEMBER`` (422):
+# the organization has more than 1,000 members, so filter by ``member_id`` or
+# ``kind="action"``. A key whose own policy does not name ``audit_logs:Read``
+# gets 403 ``ACCESS_DENIED``.
+AuditLogErrorCode = Literal[
+    "PRO_REQUIRED",
+    "AUDIT_LOG_UNAVAILABLE",
+    "INVALID_QUERY",
+    "INVALID_FILTER",
+    "FILTER_BY_MEMBER",
+]
+
+# The problem ``code``s of Kubernetes cost insights. ``INVALID_COST_WINDOW``:
+# ``from`` or ``to`` is not a day, ``from`` is not before ``to``, or they are
+# more than 92 days apart; ``KUBERNETES_COST_WINDOW_TOO_LARGE`` (422): ask for
+# a shorter window; ``KUBERNETES_COSTS_UNAVAILABLE`` (503): try again in a
+# minute.
+KubernetesCostErrorCode = Literal[
+    "INVALID_COST_WINDOW",
+    "INVALID_COST_GROUP_BY",
+    "KUBERNETES_CLUSTER_NOT_FOUND",
+    "KUBERNETES_COST_WINDOW_TOO_LARGE",
+    "KUBERNETES_COSTS_UNAVAILABLE",
+]
+
 DNS_ERROR_CODES: FrozenSet[str] = frozenset(get_args(DNSErrorCode))
 DOMAIN_ERROR_CODES: FrozenSet[str] = frozenset(get_args(DomainErrorCode))
 REGISTRY_ERROR_CODES: FrozenSet[str] = frozenset(get_args(RegistryErrorCode))
@@ -377,6 +442,9 @@ TUNNEL_ERROR_CODES: FrozenSet[str] = frozenset(get_args(TunnelErrorCode))
 LOAD_BALANCER_ERROR_CODES: FrozenSet[str] = frozenset(get_args(LoadBalancerErrorCode))
 DATABASE_ENGINE_ERROR_CODES: FrozenSet[str] = frozenset(get_args(DatabaseEngineErrorCode))
 PRICING_ERROR_CODES: FrozenSet[str] = frozenset(get_args(PricingErrorCode))
+ALERT_ERROR_CODES: FrozenSet[str] = frozenset(get_args(AlertErrorCode))
+AUDIT_LOG_ERROR_CODES: FrozenSet[str] = frozenset(get_args(AuditLogErrorCode))
+KUBERNETES_COST_ERROR_CODES: FrozenSet[str] = frozenset(get_args(KubernetesCostErrorCode))
 
 
 class FieldError(TypedDict):
@@ -475,7 +543,11 @@ class AuthenticationError(APIError):
 
 
 class PaymentRequiredError(APIError):
-    """402: not enough credit for this order.
+    """402: not enough credit for this order, or a Pantech Pro feature without Pantech Pro.
+
+    ``code`` is ``PRO_REQUIRED`` when the organization is not on Pantech Pro
+    (monitoring and alerts, the audit log); it is bought on the console's
+    Billing page (``PRO_BILLING_URL``).
 
     ``domains.wait_for_order`` also raises it for an order ``awaiting_payment``
     (in US dollars the saved card is charged the difference; in naira the user

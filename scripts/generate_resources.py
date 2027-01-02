@@ -43,6 +43,7 @@ BASES = {
     "certificates": "CertificateWaiter",
     "functions": "FunctionsHelpers",
     "billing.focus": "FocusExportHelpers",
+    "audit_log": "AuditLogHelpers",
     "migrate.migrations.proposals": "MigrationProposalWaiter",
 }
 
@@ -93,12 +94,24 @@ FAMILY_DOCS = {
     "databases": "Managed PostgreSQL, MySQL and MariaDB databases.",
     "databases.snapshots": "Snapshots of a managed database.",
     "databases.orders": "How a new database is paid for and provisioned.",
-    "kubernetes": "Managed Kubernetes clusters.",
+    "kubernetes": "Managed Kubernetes clusters, and what their nodes cost per namespace and workload.",
     "kubernetes.node_pools": "Node pools of a Kubernetes cluster.",
     "kubernetes.addons": "Add-ons of a Kubernetes cluster.",
     "ssh_keys": "Keys installed on new instances.",
     "webhooks": "Events sent to your own URL when something changes.",
     "webhooks.deliveries": "Deliveries of a webhook's events.",
+    "alerts": (
+        "Monitoring and alerts (Pantech Pro): the alerts your rules fired and the tests you sent, "
+        "and acknowledging them."
+    ),
+    "alerts.rules": (
+        "Alert rules (Pantech Pro): one per type, each with its parameters, channels and cooldown. "
+        "Database alert rules stay on each database."
+    ),
+    "audit_log": (
+        "The organization's audit log (Pantech Pro): sign-ins and every change made through the console and the API, "
+        "as JSON pages or CSV."
+    ),
     "migrate": (
         "Move from another cloud: connect an account, scan it, plan the move with prices and Terraform, "
         "then copy its buckets, servers, databases and Kubernetes clusters."
@@ -174,6 +187,41 @@ HIDDEN_SECRETS = frozenset(
         "createFunctionKey",
     }
 )
+
+# Extra docstring paragraphs for methods whose behaviour the summary does not say.
+METHOD_NOTES = {
+    "updateAlertRule": [
+        "Fields left out keep their value and ``parameters`` is merged onto the rule's, but ``channels``",
+        "replaces the rule's channels as a whole: a boolean left out becomes false, and no",
+        "``email_recipients`` means the owners and admins. To change one channel, read the rule and send",
+        "its full ``channels`` with the change.",
+    ],
+    "createAlertRule": [
+        "One rule per type: a second answers ``409 ALERT_RULE_EXISTS``, and so does a retry of a",
+        "create that succeeded.",
+    ],
+    "testAlertRule": [
+        "At most one test a minute per rule: a sooner one raises ``RateLimitError`` with",
+        '``code == "ALERT_TEST_TOO_SOON"`` at once (``retry_after`` says how long to wait).',
+    ],
+    "exportAuditLog": [
+        'Returns ``{"csv": ..., "next_cursor": ...}``: the CSV text as sent (up to ``limit`` rows, 5,000',
+        "at most) and the ``Pantech-Next-Cursor`` header, empty on the last page. Pass ``next_cursor`` back",
+        "as ``cursor`` with the same filters for the next rows.",
+    ],
+    "getKubernetesClusterCosts": [
+        "Amounts are whole minor units of ``currency``, before VAT (prices are plus VAT), and null",
+        "when ``priced`` is false; ``forecast`` is null before a first complete day.",
+    ],
+    "getKubernetesClusterCostRecommendations": [
+        "``monthly_saving_minor`` is in minor units, before VAT, and null when it cannot be priced.",
+        "Nothing is changed for you: apply a change in your manifests.",
+    ],
+    "listAuditLog": [
+        'A page is ``{"items": [...], "next_cursor": "..."}``; ``next_cursor`` is empty on the last',
+        "page. ``list_all`` follows it through every page.",
+    ],
+}
 
 RESERVED = {
     "self",
@@ -256,6 +304,7 @@ class Renderer:
         self.used_types: Set[str] = set()
         self.used_typing: Set[str] = {"Optional", "Union"}
         self.plain_base = "AsyncResource" if is_async else "SyncResource"
+        self.uses_csv_page = False
 
     def note(self, expr: str) -> str:
         for name in TYPE_NAME.findall(expr):
@@ -329,6 +378,9 @@ class Renderer:
             return "bytes"
         if op.returns in ("text", "yaml"):
             return "str"
+        if op.returns == "csv-page":
+            self.uses_csv_page = True
+            return "CSVPage"
         return self.note(op.returns)
 
     def _doc(self, op: OperationSpec, paginate: bool) -> List[str]:
@@ -361,6 +413,8 @@ class Renderer:
                 doc += ["", "        The API keeps nothing to replay, so it is sent without an ``Idempotency-Key``."]
             else:
                 doc += ["", "        It changes nothing, so it is sent without an ``Idempotency-Key``."]
+        if op.operation_id in METHOD_NOTES and not paginate:
+            doc += [""] + ["        " + line for line in METHOD_NOTES[op.operation_id]]
         if op.operation_id in HIDDEN_SECRETS and not paginate:
             doc += [
                 "",
@@ -435,7 +489,7 @@ class Renderer:
         else:
             call.append("    extra_headers=extra_headers,")
         call.append("    timeout=timeout,")
-        if op.returns in ("bytes", "octet-stream", "text", "yaml"):
+        if op.returns in ("bytes", "octet-stream", "text", "yaml", "csv-page"):
             call.append(f'    parse_as="{op.returns}",')
         call.append(")")
         if op.returns == "None":
@@ -510,7 +564,9 @@ class Renderer:
         header += [
             ")",
             "from .._streaming import ServerSentEvent",
-            "from .._types import NOT_GIVEN, Body, Headers, NotGiven, Query, Timeout",
+            "from .._types import NOT_GIVEN, Body, "
+            + ("CSVPage, " if self.uses_csv_page else "")
+            + "Headers, NotGiven, Query, Timeout",
             "from ..types._generated import (",
         ]
         header += [f"    {n}," for n in sorted(self.used_types)]

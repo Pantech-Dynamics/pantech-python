@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping, Optional, Union
+from typing import Any, Mapping, Optional, TypedDict, Union
 
 import httpx
 
-__all__ = ["NOT_GIVEN", "NotGiven", "Headers", "Query", "Body", "Timeout"]
+__all__ = ["NOT_GIVEN", "NotGiven", "Headers", "Query", "Body", "Timeout", "CSVPage"]
 
 
 class NotGiven:
@@ -36,3 +36,15 @@ Query = Mapping[str, Any]
 Body = Mapping[str, Any]
 # A number of seconds, an httpx.Timeout, or None for no timeout.
 Timeout = Union[float, httpx.Timeout, None]
+
+
+class CSVPage(TypedDict):
+    """One page of a CSV export, such as ``audit_log.export``.
+
+    ``csv`` is the text as the API sent it (header row first), not parsed.
+    ``next_cursor`` is the ``Pantech-Next-Cursor`` header: pass it back as
+    ``cursor`` for the next page; it is empty on the last.
+    """
+
+    csv: str
+    next_cursor: str

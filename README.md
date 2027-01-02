@@ -107,6 +107,9 @@ client.catalog.get_rate_card()  # every price, in naira and US dollars
 client.instances.app.get("vm_...")  # the one-click app on an instance
 client.load_balancers.set_security("lb_...", waf={"mode": "detect"})  # WAF, rate limits, IP rules
 client.tunnels.create(name="myapp")  # a public HTTPS address for a service on your machine
+client.kubernetes.get_costs("k8s_...", group_by="workload")  # what the nodes cost, per workload
+client.alerts.rules.create(type="risky_network")  # Pantech Pro: an alert rule
+client.audit_log.list(kind="sign_in")  # Pantech Pro: the audit log
 ```
 
 Arguments are keyword-only, except the ids in the path. Optional arguments you leave out are not
@@ -208,6 +211,98 @@ for edge in graph["edges"]:
 if graph["partial"]:
     print("not on the map yet:", ", ".join(graph["partial"]))
 ```
+
+### Kubernetes cost insights
+
+`client.kubernetes.get_costs(cluster_id, from_=..., to=..., group_by=...)` says what a cluster's
+nodes cost over a window of days (`from_` and `to` are `YYYY-MM-DD` in UTC; `to` is not included;
+at most 92 days) and how that splits between your namespaces or workloads (`group_by="workload"`),
+capacity nobody used (`idle_minor`) and what runs the cluster itself (`shared_minor`). Amounts are
+whole minor units of `currency`, excl. VAT (like every Pantech price, they are plus VAT), and `None`
+when `priced` is false; `forecast` is this month's projection, or `None` before a first complete day.
+
+```python
+costs = client.kubernetes.get_costs("k8s_...", from_="2026-12-01", to="2027-01-01", group_by="workload")
+if costs["priced"]:
+    print(costs["total_minor"], costs["currency"], "excl. VAT")
+    for item in costs["items"]:
+        print(item["namespace"], item["workload"], item["cost_minor"])
+
+recs = client.kubernetes.get_cost_recommendations("k8s_...")  # request changes and node pool advice
+for workload in recs["workloads"]:
+    print(workload["workload"], workload["container"], workload["resource"], workload["action"], workload["reason"])
+
+client.kubernetes.get_cost_insights("k8s_...")["status"]["state"]  # collecting, waiting, off...
+client.kubernetes.set_cost_insights("k8s_...", enabled=False)  # stop collecting; remove the add-on
+```
+
+Collection runs a read-only add-on in the cluster and is on until you turn it off. Nothing is
+changed for you: apply a recommendation in your manifests.
+
+### Monitoring and alerts
+
+Alert rules and alerts are part of Pantech Pro: without it every call raises `PaymentRequiredError`
+with `code == "PRO_REQUIRED"` (`pantech.PRO_REQUIRED`); Pantech Pro is on the console's Billing page
+(`pantech.PRO_BILLING_URL`). There is one rule per type (`vm_burst`, `delete_burst`, `spend_spike`,
+`sign_in_new_country`, `failed_sign_ins`, `api_key_new_location`, `team_change`, `risky_network`,
+`high_egress`). The API reference for `GET /alert-rules` lists each type's parameters and defaults;
+a rule's `parameters` holds every one, defaults filled in.
+
+```python
+try:
+    rule = client.alerts.rules.create(
+        type="spend_spike",
+        parameters={"multiplier_percent": 200, "daily_budget_minor": 5_000_000},
+        channels={"email": True, "inbox": True, "webhook": True},
+        cooldown_minutes=120,
+    )
+except pantech.PaymentRequiredError as err:
+    if err.code == pantech.PRO_REQUIRED:
+        print("Monitoring and alerts need Pantech Pro:", pantech.PRO_BILLING_URL)
+    raise
+
+# parameters are merged, but channels are replaced as a whole: send every channel.
+channels = {**rule["channels"], "webhook": False}
+client.alerts.rules.update(rule["id"], parameters={"multiplier_percent": 300}, channels=channels)
+
+client.alerts.rules.test(rule["id"])  # sent once, never retried; one test a minute per rule
+for alert in client.alerts.list_all():
+    if alert["acknowledged_at"] is None:
+        print(alert["severity"], alert["summary"], alert["suggested_action"])
+        client.alerts.acknowledge(alert["id"])
+```
+
+A second rule of a type raises `ConflictError` (`ALERT_RULE_EXISTS`), also when a retried create had
+succeeded. A test sooner than a minute after the last raises `RateLimitError` with
+`code == "ALERT_TEST_TOO_SOON"` at once; `err.retry_after` says how long to wait. Database alert
+rules stay on each database (`client.databases.list_alerts(...)`).
+
+### Audit log
+
+The audit log is part of Pantech Pro too (`402 PRO_REQUIRED` without it): members' sign-ins and every
+change made through the console and the API, newest first, for 13 months. The key's member needs
+`audit_logs:Read`, and the key's own access policy must name `audit_logs:Read` exactly: no wildcard
+grants it, and a key with no policy cannot read the audit log.
+
+```python
+for entry in client.audit_log.list_all(kind="sign_in", outcome="refused", from_="2026-12-01T00:00:00Z"):
+    print(entry["occurred_at"], entry["summary"], entry["ip"])
+
+# CSV, up to 5,000 rows a request; next_cursor is empty on the last page.
+cursor = ""
+with open("audit-log.csv", "w", encoding="utf-8", newline="") as f:
+    while True:
+        page = client.audit_log.export(cursor=cursor or pantech.NOT_GIVEN)
+        f.write(page["csv"])  # each page starts with the header row
+        cursor = page["next_cursor"]
+        if not cursor:
+            break
+```
+
+`audit_log.list` returns one page (`items` and `next_cursor`, which is an empty string on the last
+page). Filters combine: `member_id`, `api_key_id`, `action` (exact or a prefix), `resource_type`,
+`resource_id`, `outcome`, `kind`, `from_` and `to` (RFC 3339 times). Cells a spreadsheet would read as
+a formula are prefixed with `'` in the CSV.
 
 ### Goals
 
@@ -509,6 +604,10 @@ print(sim["allowed"], sim["decision"])  # False explicit_deny
 `client.iam.actions.list()` is the action catalogue, `client.iam.effective_access(user_id)` what
 applies to a member, `client.iam.settings` the organization's `member_baseline`, and
 `iam.MANAGED_POLICY_IDS` Pantech's ready-made policies. See `examples/access_policies.py`.
+
+An action with `named_only` in the catalogue (`audit_logs:Read`, `audit_logs:ManageStreaming`) is
+granted only by a statement that names it exactly: `*` and `*:Read` do not, and an API key needs its
+own policy to name it too. A deny still matches it by wildcard.
 
 ### Serverless functions
 
@@ -827,8 +926,11 @@ creating and deleting SSH keys, opening a console, issuing a volume key credenti
 instance's dynamic IP now (`client.instances.dynamic_ip.rotate(...)`), revoking the
 calling key (`client.me.revoke()`), creating an object storage access key or a tunnel credential,
 revealing a one-click app's password, emptying a bucket,
-starting or completing a multipart upload, and the webhook test, delete, secret rotation and
-redelivery calls.
+starting or completing a multipart upload, the webhook test, delete, secret rotation and
+redelivery calls, and sending a test alert (`client.alerts.rules.test(...)`).
+
+A `429` is retried after its `Retry-After`, except `ALERT_TEST_TOO_SOON` (one alert test a minute
+per rule), which is raised at once as `RateLimitError`.
 
 ## Errors
 
@@ -846,7 +948,7 @@ except pantech.APIError as err:
 
 `APIError` carries `status`, `code` (stable: branch on it), `title`, `detail` (safe to show),
 `request_id` (quote it to support) and `errors`. Subclasses: `BadRequestError` (400),
-`AuthenticationError` (401), `PaymentRequiredError` (402), `PermissionDeniedError` (403),
+`AuthenticationError` (401), `PaymentRequiredError` (402: not enough credit, or `PRO_REQUIRED`), `PermissionDeniedError` (403),
 `NotFoundError` (404), `ConflictError` (409), `GoneError` (410), `PreconditionFailedError` (412), `ValidationError`
 (422), `RateLimitError` (429), `InternalServerError` (5xx). No answer at all is
 `APIConnectionError` (or `APITimeoutError`). Waiting raises `OperationFailedError`,
@@ -870,8 +972,10 @@ Migrate's review gate and AI proposals (`MIGRATION_REVIEW_REQUIRED`, `MIGRATION_
 exist for custom images and `user_data` (`ImageErrorCode` / `IMAGE_ERROR_CODES`), one-click apps
 (`AppErrorCode` / `APP_ERROR_CODES`), Pantech Tunnel (`TunnelErrorCode` / `TUNNEL_ERROR_CODES`),
 load balancers and their security (`LoadBalancerErrorCode` / `LOAD_BALANCER_ERROR_CODES`),
-engine-specific database refusals (`DatabaseEngineErrorCode` / `DATABASE_ENGINE_ERROR_CODES`) and
-prices (`PricingErrorCode` / `PRICING_ERROR_CODES`).
+engine-specific database refusals (`DatabaseEngineErrorCode` / `DATABASE_ENGINE_ERROR_CODES`),
+prices (`PricingErrorCode` / `PRICING_ERROR_CODES`), monitoring and alerts (`AlertErrorCode` /
+`ALERT_ERROR_CODES`), the audit log (`AuditLogErrorCode` / `AUDIT_LOG_ERROR_CODES`) and Kubernetes
+cost insights (`KubernetesCostErrorCode` / `KUBERNETES_COST_ERROR_CODES`).
 
 ## Webhooks
 
@@ -896,7 +1000,7 @@ Event types are `<resource>.<past tense>` (and `<resource>.<verb>_failed`);
 `image.create_failed`, `image.deleted` and `image.delete_failed`; Pantech Tunnel publishes
 `tunnel.created`, `tunnel.deleted`, `tunnel.taken_down` (`data["reason"]` says why),
 `tunnel.restored` and `tunnel.domain_verified`. Subscribe to `image.*` or `tunnel.*` for all of
-them.
+them. An alert rule with `webhook` on sends `alert.fired` (with `test: true` for a test alert).
 
 ## Examples
 
@@ -920,6 +1024,8 @@ them.
   stored the one time it is shown
 - [`examples/load_balancer_security.py`](examples/load_balancer_security.py): a WAF in detect mode, a login rate
   limit and Cloudflare as a trusted proxy
+- [`examples/audit_log_export.py`](examples/audit_log_export.py): the last 30 days of the audit log as one CSV
+  file, and the refused sign-ins
 
 ## Development
 
