@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, List
+from typing import Any, AsyncIterator, Iterator, List
 
 import httpx
 import pytest
@@ -376,6 +376,58 @@ def test_a_429_without_a_problem_body_is_still_retried(make_client, sleeps) -> N
     slow_down = httpx.Response(429, content=b"slow down", headers={"Retry-After": "1"})
     rec = Recorder(slow_down, json_response(200, INSIGHTS))
     make_client(rec).kubernetes.get_cost_insights("k8s_1")
+    assert len(rec.requests) == 2
+    assert sleeps == [1.0]
+
+
+class _LostBody(httpx.SyncByteStream, httpx.AsyncByteStream):
+    """A body whose connection drops while it is read."""
+
+    def __iter__(self) -> Iterator[bytes]:
+        raise httpx.ReadError("connection lost")
+        yield b""  # pragma: no cover
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        raise httpx.ReadError("connection lost")
+        yield b""  # pragma: no cover
+
+
+def _lost_429(_: httpx.Request) -> httpx.Response:
+    return httpx.Response(
+        429, stream=_LostBody(), headers={"Content-Type": "application/problem+json", "Retry-After": "60"}
+    )
+
+
+def test_a_lost_429_body_stops_a_call_the_api_does_not_replay(make_client, sleeps) -> None:  # type: ignore[no-untyped-def]
+    # The lost body may have said ALERT_TEST_TOO_SOON: a delayed test is not sent.
+    rec = Recorder(_lost_429, json_response(202, ALERT))
+    with pytest.raises(pantech.RateLimitError) as exc:
+        make_client(rec).alerts.rules.test("alr_1")
+    assert len(rec.requests) == 1
+    assert sleeps == []
+    assert exc.value.retry_after == 60.0
+
+
+def test_a_429_body_over_the_cap_stops_a_call_the_api_does_not_replay(make_client, sleeps) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(problem(429, "ALERT_TEST_TOO_SOON", headers={"Retry-After": "0"}), json_response(202, ALERT))
+    with pytest.raises(pantech.RateLimitError):
+        make_client(rec, max_response_bytes=40).alerts.rules.test("alr_1")
+    assert len(rec.requests) == 1
+    assert sleeps == []
+
+
+def test_a_lost_429_body_is_still_retried_on_a_replayed_call(make_client, sleeps) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(_lost_429, json_response(200, INSIGHTS))
+    assert make_client(rec).kubernetes.get_cost_insights("k8s_1") == INSIGHTS
+    assert len(rec.requests) == 2
+    assert sleeps == [60.0]
+
+
+@pytest.mark.parametrize("code", [[], {}, 7, None])
+def test_a_429_whose_code_is_not_a_string_is_retried(make_client, sleeps, code) -> None:  # type: ignore[no-untyped-def]
+    malformed = json_response(429, {"code": code}, headers={"Retry-After": "1"})
+    rec = Recorder(malformed, json_response(202, ALERT))
+    assert make_client(rec).alerts.rules.test("alr_1")["id"] == "alt_1"
     assert len(rec.requests) == 2
     assert sleeps == [1.0]
 
@@ -800,6 +852,30 @@ async def test_async_alert_test_too_soon(make_async_client, sleeps) -> None:  # 
     await make_async_client(rec).alerts.rules.test("alr_1")
     assert len(rec.requests) == 2
     assert sleeps == [3.0]
+
+
+async def test_async_unreadable_429_stops_a_call_the_api_does_not_replay(make_async_client, sleeps) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(_lost_429, json_response(202, ALERT))
+    with pytest.raises(pantech.RateLimitError):
+        await make_async_client(rec).alerts.rules.test("alr_1")
+    assert len(rec.requests) == 1
+    rec = Recorder(problem(429, "ALERT_TEST_TOO_SOON", headers={"Retry-After": "0"}), json_response(202, ALERT))
+    with pytest.raises(pantech.RateLimitError):
+        await make_async_client(rec, max_response_bytes=40).alerts.rules.test("alr_1")
+    assert len(rec.requests) == 1
+    assert sleeps == []
+    # A replayed call is still retried.
+    rec = Recorder(_lost_429, json_response(200, INSIGHTS))
+    assert await make_async_client(rec).kubernetes.get_cost_insights("k8s_1") == INSIGHTS
+    assert len(rec.requests) == 2
+    assert sleeps == [60.0]
+
+
+async def test_async_429_whose_code_is_not_a_string_is_retried(make_async_client, sleeps) -> None:  # type: ignore[no-untyped-def]
+    rec = Recorder(json_response(429, {"code": []}, headers={"Retry-After": "1"}), json_response(202, ALERT))
+    assert (await make_async_client(rec).alerts.rules.test("alr_1"))["id"] == "alt_1"
+    assert len(rec.requests) == 2
+    assert sleeps == [1.0]
 
 
 async def test_async_alerts(make_async_client) -> None:  # type: ignore[no-untyped-def]

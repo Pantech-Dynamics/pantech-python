@@ -19,7 +19,9 @@ The rules, from the API's conventions:
 * Writes the API does not replay (``_operations.NO_REPLAY``) are sent once;
   only a 429 is retried, because the API refuses it before doing anything.
 * A 429 whose ``code`` is in ``NOT_RETRIED_429`` (``ALERT_TEST_TOO_SOON``) is
-  raised at once: it is a limit on the action, not on the request rate.
+  raised at once: it is a limit on the action, not on the request rate. So is
+  a 429 to a write the API does not replay whose body cannot be read (lost on
+  the way or too large), since its code cannot be checked.
 """
 
 from __future__ import annotations
@@ -237,7 +239,11 @@ class BaseClient:
             doc = response.json()
         except ValueError:
             return False
-        return isinstance(doc, dict) and doc.get("code") in NOT_RETRIED_429
+        if not isinstance(doc, dict):
+            return False
+        code = doc.get("code")
+        # A code that is not a string (a malformed problem) is not one of ours.
+        return isinstance(code, str) and code in NOT_RETRIED_429
 
     def _should_retry_error(self, no_replay: bool, retries_taken: int, max_retries: int) -> bool:
         return retries_taken < max_retries and not no_replay
@@ -493,14 +499,16 @@ class SyncAPIClient(BaseClient):
                 return _read_capped(response, self.max_response_bytes)
             if self._should_retry_status(response.status_code, no_replay, retries_taken, limit, response):
                 if response.status_code == 429:
-                    # Read (and close) the small problem body to see its code;
-                    # a body lost on the way is retried as before.
+                    # Read (and close) the small problem body to see its code.
+                    # A body lost on the way or over the cap leaves the code
+                    # unknown: a replayed call is retried as before, but a
+                    # call the API does not replay stops, since the code may
+                    # be one in NOT_RETRIED_429.
                     try:
-                        response = _read_capped(
-                            response, min(_MAX_ERROR_BODY_BYTES, self.max_response_bytes), error=True
-                        )
-                    except APIConnectionError:
-                        pass
+                        response = _read_capped(response, min(_MAX_ERROR_BODY_BYTES, self.max_response_bytes))
+                    except PantechError:
+                        if no_replay:
+                            raise make_api_error(_with_body(response, b"")) from None
                     else:
                         if self._not_retried_429(response):
                             raise make_api_error(response)
@@ -689,13 +697,13 @@ class AsyncAPIClient(BaseClient):
             if self._should_retry_status(response.status_code, no_replay, retries_taken, limit, response):
                 if response.status_code == 429:
                     # Read (and close) the small problem body to see its code;
-                    # a body lost on the way is retried as before.
+                    # an unreadable one stops a call the API does not replay
+                    # (see SyncAPIClient).
                     try:
-                        response = await _aread_capped(
-                            response, min(_MAX_ERROR_BODY_BYTES, self.max_response_bytes), error=True
-                        )
-                    except APIConnectionError:
-                        pass
+                        response = await _aread_capped(response, min(_MAX_ERROR_BODY_BYTES, self.max_response_bytes))
+                    except PantechError:
+                        if no_replay:
+                            raise make_api_error(_with_body(response, b"")) from None
                     else:
                         if self._not_retried_429(response):
                             raise make_api_error(response)

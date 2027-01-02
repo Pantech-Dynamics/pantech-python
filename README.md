@@ -306,11 +306,16 @@ for entry in client.audit_log.list_all(kind="account_security", member_id="usr_.
     print(entry["action"], change.get("factor_type"), "signed out" if change.get("sessions_revoked") else "")
 
 # CSV, up to 5,000 rows a request; next_cursor is empty on the last page.
-cursor = ""
+cursor, first = "", True
 with open("audit-log.csv", "w", encoding="utf-8", newline="") as f:
     while True:
         page = client.audit_log.export(cursor=cursor or pantech.NOT_GIVEN)
-        f.write(page["csv"])  # each page starts with the header row
+        text = page["csv"]
+        if not first:
+            # Every page starts with the header row: write it once.
+            text = text.split("\n", 1)[1] if "\n" in text else ""
+        f.write(text)
+        first = False
         cursor = page["next_cursor"]
         if not cursor:
             break

@@ -4,6 +4,21 @@ All notable changes to the `pantech` package. The newest version heading
 (`## X.Y.Z (YYYY-MM-DD)`) is released when it reaches `main`: see
 `.github/workflows/release.yml`. Put work in progress under `## Unreleased`.
 
+## 0.18.1 (2027-01-02)
+
+- A 429 to a write the API does not replay (`alerts.rules.test`, `update`, `delete`, `alerts.acknowledge` and the
+  rest of `NO_REPLAY`) whose body cannot be read, because the connection drops or it is over the size cap, is
+  raised at once as a `RateLimitError` instead of retried: its code, which may be `ALERT_TEST_TOO_SOON`, cannot be
+  checked. Replayed calls and readable 429s are retried as before. Both clients.
+- A 429 whose problem `code` is not a string (`{"code": []}`) no longer raises `TypeError`: it is treated as an
+  unknown code and retried. Both clients.
+- The vendored spec is the one now published: retrying a successful `alerts.rules.create` with the same
+  Idempotency-Key returns the rule (only a second create with another key answers `409 ALERT_RULE_EXISTS`),
+  changing and testing a rule and acknowledging an alert describe their Idempotency-Key as not replayed,
+  `channels` on an update is replaced as a whole, and an `ai_app` key without `delete` may delete an alert rule.
+- README: the audit log CSV example writes the header once; the `pantech.iam` docstring points at
+  `client.iam.actions.list()`.
+
 ## 0.18.0 (2027-01-02)
 
 - Monitoring and alerts (Pantech Pro): `alerts.rules.list` (with `alert_types`, the catalogue of types and their

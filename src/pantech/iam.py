@@ -15,7 +15,7 @@ The helpers check the limits the API enforces (1 to 50 actions and resources, at
 CIDRs, a ``sid`` of 1 to 64 letters, digits, ``_`` or ``-``) so a mistake fails before the call;
 the API still validates every statement, including that each action exists.
 
-Some actions are granted only by naming them exactly (``named_only`` in ``iam.actions.list()``),
+Some actions are granted only by naming them exactly (``named_only`` in ``client.iam.actions.list()``),
 such as ``audit_logs:Read``: no wildcard (``*``, ``*:Read``) grants them, and an API key needs its
 own policy to name them too. A deny still matches them by wildcard.
 """
